@@ -24,6 +24,7 @@ class OfficeScreen extends ConsumerWidget {
     final state = ref.watch(gameControllerProvider);
     final content = ref.watch(contentProvider);
     final hint = ref.watch(currentHintProvider);
+    final objective = ref.watch(currentObjectiveProvider);
 
     return ListView(
       padding: const EdgeInsets.all(AppDimens.screenPadding),
@@ -45,6 +46,16 @@ class OfficeScreen extends ConsumerWidget {
           _StatusComment(state: state, characters: content.characters),
           const SizedBox(height: AppDimens.gapLg),
 
+          // Yönlendirme danışmandan önce geliyor: oyuncu hakkını
+          // harcamadan da ne yapacağını bilsin.
+          if (objective != null) ...[
+            ObjectiveCard(objective: objective, state: state),
+            const SizedBox(height: AppDimens.gapMd),
+          ] else ...[
+            const ObjectivesDoneCard(),
+            const SizedBox(height: AppDimens.gapMd),
+          ],
+
           _AdvisorRow(hint: hint),
           const SizedBox(height: AppDimens.gapLg),
 
@@ -64,7 +75,11 @@ class OfficeScreen extends ConsumerWidget {
             for (final action in content.actions) ...[
               ActionCard(
                 action: action,
-                highlighted: hint.suggestedActionId == action.id,
+                // Hedefin işaret ettiği kart öne çıkıyor; yoksa
+                // danışmanın önerdiği.
+                highlighted:
+                    (objective?.suggestedActionId ?? hint.suggestedActionId) ==
+                    action.id,
                 cost: GameEngine.actionCost(action),
                 lockedReason: _lockedReason(strings, state, action),
                 onTap: () => _onAction(context, ref, action),

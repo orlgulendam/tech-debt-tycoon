@@ -197,6 +197,8 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.gameOverShareButton: 'Skorunu Paylaş',
   StringKey.gameOverShareFailed: 'Paylaşım açılamadı.',
   StringKey.gameOverScoreCardTitle: 'CTO Karnesi',
+  StringKey.gameOverPlayStyle:
+      '{features} feature · {refactors} refactoring · {hires} işe alım',
   StringKey.gameOverShareSubject: 'Tech Debt Tycoon skorum',
   StringKey.gameOverShareText:
       '{name} olarak Tech Debt Tycoon\'da {weeks}. haftaya kadar dayandım, '
@@ -242,6 +244,14 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.commonNewGameConfirmBody: 'Mevcut oyun silinecek. Bu işlem geri alınamaz; tıpkı production\'daki o DELETE gibi.',
   StringKey.commonSettings: 'Ayarlar',
   StringKey.commonLanguage: 'Dil',
+
+  // --- Görevler ---
+  StringKey.objectiveLabel: 'Sıradaki hedef',
+  StringKey.objectiveCompletedTitle: 'Hedef tamamlandı',
+  StringKey.objectiveAllDone:
+      'Bütün hedefleri geçtin. Buradan sonrası tamamen senin planın.',
+  StringKey.objectiveShowMe: 'Göster',
+  StringKey.objectiveRewardHint: '+1 danışman hakkı',
 
   // --- Bölümler ---
   StringKey.chapterLabel: '{index}. Bölüm',

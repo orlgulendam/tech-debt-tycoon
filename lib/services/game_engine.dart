@@ -3,6 +3,7 @@ import 'dart:math';
 import '../data/actions.dart';
 import '../data/chapters.dart';
 import '../data/events.dart';
+import '../data/objectives.dart';
 import '../data/game_balance.dart';
 import '../models/models.dart';
 
@@ -203,6 +204,14 @@ abstract final class GameEngine {
         : action.effect;
     next = applyEffect(next, actionEffect);
 
+    // 1b) Aksiyon sayacı: görevler ve oyun sonu karnesi bunu okuyor.
+    next = next.copyWith(
+      actionCounts: {
+        ...next.actionCounts,
+        action.id: next.actionCount(action.id) + 1,
+      },
+    );
+
     // 2) İşe alım: aday ekibe tekil bir kimlikle katılır.
     Employee? hiredEmployee;
     if (action.kind == GameActionKind.hire) {
@@ -251,6 +260,54 @@ abstract final class GameEngine {
       valuationGrowth: valuationGrowth,
       hiredEmployee: hiredEmployee,
       triggeredEvent: event,
+    );
+  }
+
+  /// Oyuncunun şu an üzerinde çalıştığı görev.
+  ///
+  /// Tamamlanmamış ve haftası gelmiş ilk görev. Hepsi bittiyse `null`.
+  static Objective? currentObjective(GameState state) {
+    for (final objective in kObjectives) {
+      if (state.completedObjectiveIds.contains(objective.id)) continue;
+      if (state.week < objective.minWeek) continue;
+      return objective;
+    }
+    return null;
+  }
+
+  /// Tamamlanan görevleri işaretler.
+  ///
+  /// Bir sprint birden fazla görevi birden bitirebilir (ör. işe alım hem
+  /// kadroyu hem geliri büyütür), bu yüzden liste döner.
+  ///
+  /// Yalnızca o an "açık" olan görev değil, koşulu sağlanan her görev
+  /// tamamlanmış sayılıyor: oyuncu sırası gelmeden bir hedefi zaten
+  /// geçtiyse ona geri dönmesini istemek anlamsız.
+  static ({GameState state, List<Objective> completed}) resolveObjectives(
+    GameState state,
+  ) {
+    final completed = <Objective>[];
+
+    for (final objective in kObjectives) {
+      if (state.completedObjectiveIds.contains(objective.id)) continue;
+      // Haftası gelmemiş hedef tamamlanmış sayılmaz. Aksi hâlde başlangıç
+      // durumunun zaten sağladığı hedefler (ör. borç düşükken "borcu
+      // düşük tut") oyunun ilk karesinde sessizce bitiyordu.
+      if (state.week < objective.minWeek) continue;
+      if (!objective.isCompletedBy(state)) continue;
+      completed.add(objective);
+    }
+
+    if (completed.isEmpty) return (state: state, completed: const []);
+
+    return (
+      state: state.copyWith(
+        completedObjectiveIds: [
+          ...state.completedObjectiveIds,
+          ...completed.map((objective) => objective.id),
+        ],
+      ),
+      completed: completed,
     );
   }
 
@@ -386,9 +443,19 @@ abstract final class GameEngine {
   }
 
   /// Oyuncunun kullanabileceği toplam ipucu hakkı.
-  static int totalHintAllowance(GameState state) =>
-      GameBalance.freeHintsPerGame +
-      state.hiredConsultants * GameBalance.hintsPerConsultant;
+  ///
+  /// Tamamlanan görevler de hak kazandırıyor ama sınırlı sayıda: öğretici
+  /// dönemde danışmana erişimi kolaylaştırmak için, oyunun tamamında
+  /// bedava ipucu dağıtmak için değil.
+  static int totalHintAllowance(GameState state) {
+    final fromObjectives = min(
+      GameBalance.maxObjectiveHints,
+      state.completedObjectiveIds.length,
+    );
+    return GameBalance.freeHintsPerGame +
+        fromObjectives +
+        state.hiredConsultants * GameBalance.hintsPerConsultant;
+  }
 
   /// Kalan ipucu hakkı (0'ın altına düşmez).
   static int remainingHints(GameState state) =>

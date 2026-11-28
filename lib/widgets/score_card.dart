@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/game_content.dart';
 import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
@@ -153,7 +154,18 @@ class ScoreCard extends ConsumerWidget {
             color: AppColors.forMorale(state.teamMorale),
           ),
 
-          const SizedBox(height: AppDimens.gapLg),
+          const SizedBox(height: AppDimens.gapMd),
+          // Nasıl oynadığın: aynı skora farklı yollardan gelinebiliyor,
+          // karne hangi yoldan geldiğini de söylesin.
+          Text(
+            strings.format(StringKey.gameOverPlayStyle, {
+              'features': '${state.actionCount(kShipFeatureAction.id)}',
+              'refactors': '${state.actionCount(kRefactorAction.id)}',
+              'hires': '${state.actionCount(kHireAction.id)}',
+            }),
+            style: textTheme.labelSmall,
+          ),
+          const SizedBox(height: AppDimens.gapSm),
           Text(strings[StringKey.appTagline], style: textTheme.labelSmall),
         ],
       ),

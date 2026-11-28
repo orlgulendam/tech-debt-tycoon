@@ -622,6 +622,74 @@ void main() {
     });
   });
 
+  group('yönlendirme', () {
+    testWidgets('oyun açılışta ilk hedefi gösteriyor', (tester) async {
+      useTallPhone(tester);
+      await tester.pumpWidget(app(readyStorage()));
+      await tester.pumpAndSettle();
+
+      // Bölüm sahnesini kapattıktan sonra oyuncu boşlukta kalmamalı.
+      expect(find.text(kObjectives.first.title), findsOneWidget);
+      expect(find.text(kObjectives.first.hint), findsOneWidget);
+    });
+
+    testWidgets('hedefin işaret ettiği aksiyon vurgulanıyor', (tester) async {
+      useTallPhone(tester);
+      await tester.pumpWidget(app(readyStorage()));
+      await tester.pumpAndSettle();
+
+      // İlk hedef işe alımı işaret ediyor; o kart öne çıkmalı.
+      final card = tester.widget<ActionCard>(
+        find.ancestor(
+          of: find.text(kHireAction.name),
+          matching: find.byType(ActionCard),
+        ),
+      );
+      expect(card.highlighted, isTrue);
+    });
+
+    testWidgets('hedef tamamlanınca bir sonraki geliyor', (tester) async {
+      useTallPhone(tester);
+      final storage = readyStorage();
+      await tester.pumpWidget(app(storage));
+      await tester.pumpAndSettle();
+
+      // İşe alım yap: ilk hedef tamamlansın.
+      await tester.tap(find.text(kHireAction.name));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.textContaining(strings[StringKey.teamHireButton]).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings[StringKey.sprintResultContinue]));
+      await tester.pumpAndSettle();
+
+      expect(
+        storage.loadGameState()!.completedObjectiveIds,
+        contains('first_hire'),
+      );
+      expect(find.text(kObjectives.first.title), findsNothing);
+      expect(find.text(kObjectives[1].title), findsOneWidget);
+    });
+
+    testWidgets('hedefler bitince kapanış kartı gösteriliyor', (tester) async {
+      useTallPhone(tester);
+      await tester.pumpWidget(
+        app(
+          readyStorage(
+            gameState: GameState.newGame().copyWith(
+              completedObjectiveIds: kObjectives.map((o) => o.id).toList(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ObjectivesDoneCard), findsOneWidget);
+      expect(find.text(strings[StringKey.objectiveAllDone]), findsOneWidget);
+    });
+  });
+
   group('bölümler', () {
     testWidgets('yeni oyunda ilk bölüm sahnesi açılışta gösterilir', (
       tester,

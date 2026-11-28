@@ -107,6 +107,12 @@ abstract final class GameBalance {
   /// Reklam izleyerek tutulan her danışmanın verdiği ipucu hakkı.
   static const int hintsPerConsultant = 1;
 
+  /// Görev tamamlayarak kazanılabilecek en fazla ipucu hakkı.
+  ///
+  /// Öğretici dönemde danışmana erişimi kolaylaştırmak için var; sınır
+  /// olmasa oyunun tamamı bedava ipucuyla geçerdi.
+  static const int maxObjectiveHints = 4;
+
   // --- İpucu eşikleri ---------------------------------------------------
 
   /// Teknik borç bu seviyede kritik ipucu verilir.

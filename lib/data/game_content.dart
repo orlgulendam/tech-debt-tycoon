@@ -30,6 +30,7 @@ export 'chapters.dart';
 export 'characters.dart';
 export 'events.dart';
 export 'glossary.dart';
+export 'objectives.dart';
 
 /// Bir dile ait bütün statik oyun içeriği.
 class GameContent {

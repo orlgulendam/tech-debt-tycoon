@@ -10,6 +10,7 @@ export 'effect_summary.dart';
 export 'employee_card.dart';
 export 'game_over_card.dart';
 export 'metric_tile.dart';
+export 'objective_card.dart';
 export 'pulse.dart';
 export 'resource_header.dart';
 export 'score_card.dart';

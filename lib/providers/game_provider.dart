@@ -35,13 +35,24 @@ class GameController extends Notifier<GameState> {
   EventResolution? get lastEventResolution => _lastEventResolution;
   EventResolution? _lastEventResolution;
 
+  /// Son işlemde tamamlanan görevler.
+  ///
+  /// UI bunu okuyup "tamamlandı" bildirimi gösteriyor.
+  List<Objective> get justCompletedObjectives => _justCompleted;
+  List<Objective> _justCompleted = const [];
+
   /// Durumu atar ve kayda yazar.
   ///
+  /// Her atamada görev koşulları da değerlendiriliyor: görevin
+  /// tamamlanması ayrı bir çağrı gerektirmesin, durum neyi sağlıyorsa o
+  /// anda işaretlensin.
+  ///
   /// Kayıt beklenmez (`await` edilmez): UI bir sonraki kareyi beklemesin.
-  /// Kaydın kendisi tek küçük bir JSON olduğu için sıraya girmesi sorun değil.
   void _commit(GameState next) {
-    state = next;
-    ref.read(storageServiceProvider).saveGameState(next);
+    final resolved = GameEngine.resolveObjectives(next);
+    _justCompleted = resolved.completed;
+    state = resolved.state;
+    ref.read(storageServiceProvider).saveGameState(resolved.state);
   }
 
   /// Karar bekleyen olay kartı (varsa).
@@ -99,6 +110,9 @@ class GameController extends Notifier<GameState> {
     return resolution;
   }
 
+  /// Oyuncunun üzerinde çalıştığı görev (varsa).
+  Objective? get currentObjective => GameEngine.currentObjective(state);
+
   /// Oyuncunun henüz görmediği bölüm (varsa).
   Chapter? get unseenChapter => GameEngine.unseenChapter(state);
 
@@ -140,6 +154,7 @@ class GameController extends Notifier<GameState> {
   void startNewGame() {
     _lastSprint = null;
     _lastEventResolution = null;
+    _justCompleted = const [];
     _commit(GameState.newGame());
   }
 
@@ -191,6 +206,11 @@ abstract final class CtoNoteKeys {
   static const String lostMeltdown = 'lost_meltdown';
   static const String lostResignation = 'lost_resignation';
 }
+
+/// Oyuncunun üzerinde çalıştığı görev.
+final currentObjectiveProvider = Provider<Objective?>((ref) {
+  return GameEngine.currentObjective(ref.watch(gameControllerProvider));
+});
 
 /// Oyunun içinde bulunduğu hikâye bölümü.
 final currentChapterProvider = Provider<Chapter>((ref) {

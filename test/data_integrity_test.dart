@@ -507,6 +507,88 @@ void main() {
     });
   });
 
+  group('Görevler', () {
+    test('en az 10 hedef var ve kimlikleri tekil', () {
+      expect(kObjectives.length, greaterThanOrEqualTo(10));
+      expect(
+        kObjectives.map((o) => o.id).toSet(),
+        hasLength(kObjectives.length),
+      );
+    });
+
+    test('her hedefin metinleri dolu', () {
+      for (final objective in kObjectives) {
+        expect(objective.title.trim(), isNotEmpty, reason: objective.id);
+        expect(
+          objective.hint.length,
+          greaterThan(30),
+          reason: '${objective.id}: açıklama çok kısa',
+        );
+        expect(objective.target, greaterThan(0), reason: objective.id);
+      }
+    });
+
+    test('işaret edilen aksiyonlar gerçekten tanımlı', () {
+      expect(objectiveActionsAreValid(), isTrue);
+    });
+
+    test('aksiyon sayan hedeflerin aksiyon kimliği var', () {
+      for (final objective in kObjectives) {
+        if (objective.kind != ObjectiveKind.actionCount) continue;
+        expect(objective.actionId, isNotNull, reason: objective.id);
+      }
+    });
+
+    test('ilk hedefler öğretici: birinci haftadan itibaren verilir', () {
+      // Oyuncu açılışta boş bir ekranla kalmamalı.
+      expect(kObjectives.first.minWeek, 1);
+      expect(kObjectives.first.kind, ObjectiveKind.teamSize);
+    });
+
+    test('hiçbir hedef yeni oyunda kendiliğinden tamamlanmış olmuyor', () {
+      // Başlangıç durumunun zaten sağladığı bir hedef yönlendirme olmaz.
+      final start = GameState.newGame();
+      for (final objective in kObjectives) {
+        if (start.week < objective.minWeek) continue;
+        expect(
+          objective.isCompletedBy(start),
+          isFalse,
+          reason: '${objective.id} oyun başında zaten tamamlanmış',
+        );
+      }
+    });
+
+    test('değerleme hedefleri kazanma eşiğini aşmıyor', () {
+      for (final objective in kObjectives) {
+        if (objective.kind != ObjectiveKind.valuation) continue;
+        expect(objective.target, lessThan(GameState.winValuation));
+      }
+    });
+
+    test('ilerleme 0-1 aralığında kalıyor', () {
+      final states = [
+        GameState.newGame(),
+        GameState.newGame().copyWith(week: 20, techDebt: 95, valuation: 900000),
+        GameState.newGame().copyWith(week: 20, techDebt: 0, teamMorale: 100),
+      ];
+      for (final objective in kObjectives) {
+        for (final state in states) {
+          final progress = objective.progressFor(state);
+          expect(progress, inInclusiveRange(0.0, 1.0), reason: objective.id);
+        }
+      }
+    });
+
+    test('tamamlanmış hedefin ilerlemesi tam', () {
+      final rich = GameState.newGame().copyWith(valuation: 999999);
+      final objective = kObjectives.firstWhere(
+        (o) => o.kind == ObjectiveKind.valuation,
+      );
+      expect(objective.isCompletedBy(rich), isTrue);
+      expect(objective.progressFor(rich), 1.0);
+    });
+  });
+
   group('Bölümler', () {
     test('dört bölüm tanımlı ve eşikler artan sırada', () {
       expect(kChapters, hasLength(4));

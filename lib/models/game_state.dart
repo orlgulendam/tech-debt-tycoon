@@ -46,6 +46,8 @@ class GameState {
     this.team = const [],
     this.pendingEventId,
     this.seenEventIds = const [],
+    this.actionCounts = const {},
+    this.completedObjectiveIds = const [],
     this.storyFlags = const [],
     this.scheduledEvents = const {},
     this.seenChapterIds = const [],
@@ -103,11 +105,12 @@ class GameState {
   /// * 2 — `pendingEventId` ve `seenEventIds` eklendi (Aşama 2).
   /// * 3 — hikâye katmanı: `storyFlags`, `scheduledEvents`,
   ///   `seenChapterIds`.
+  /// * 4 — görev katmanı: `actionCounts`, `completedObjectiveIds`.
   ///
   /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
   /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
   /// okunur.
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
 
   // --- Durum alanları ----------------------------------------------------
 
@@ -157,6 +160,15 @@ class GameState {
   ///
   /// Motor önce görülmemiş kartları seçer; havuz tükenirse baştan başlar.
   final List<String> seenEventIds;
+
+  /// Hangi aksiyonun kaç kez oynandığı: aksiyon kimliği → sayı.
+  ///
+  /// Hem görev koşulları hem de oyun sonu karnesindeki "nasıl oynadın"
+  /// özeti bunu okuyor.
+  final Map<String, int> actionCounts;
+
+  /// Tamamlanmış görevlerin kimlikleri.
+  final List<String> completedObjectiveIds;
 
   /// Oyuncunun seçimlerinden kalan hikâye işaretleri.
   ///
@@ -225,6 +237,13 @@ class GameState {
   /// Verilen hikâye işareti bırakılmış mı?
   bool hasFlag(String flag) => storyFlags.contains(flag);
 
+  /// Verilen aksiyonun kaç kez oynandığı.
+  int actionCount(String actionId) => actionCounts[actionId] ?? 0;
+
+  /// Oynanan toplam sprint sayısı.
+  int get totalActions =>
+      actionCounts.values.fold(0, (sum, count) => sum + count);
+
   // --- Yardımcılar -------------------------------------------------------
 
   /// Yeni oyun için başlangıç durumu.
@@ -265,6 +284,8 @@ class GameState {
     String? pendingEventId,
     bool clearPendingEvent = false,
     List<String>? seenEventIds,
+    Map<String, int>? actionCounts,
+    List<String>? completedObjectiveIds,
     List<String>? storyFlags,
     Map<String, int>? scheduledEvents,
     List<String>? seenChapterIds,
@@ -285,6 +306,8 @@ class GameState {
         ? null
         : (pendingEventId ?? this.pendingEventId),
     seenEventIds: seenEventIds ?? this.seenEventIds,
+    actionCounts: actionCounts ?? this.actionCounts,
+    completedObjectiveIds: completedObjectiveIds ?? this.completedObjectiveIds,
     storyFlags: storyFlags ?? this.storyFlags,
     scheduledEvents: scheduledEvents ?? this.scheduledEvents,
     seenChapterIds: seenChapterIds ?? this.seenChapterIds,
@@ -306,6 +329,8 @@ class GameState {
     'team': team.map((employee) => employee.toJson()).toList(),
     'pendingEventId': pendingEventId,
     'seenEventIds': seenEventIds,
+    'actionCounts': actionCounts,
+    'completedObjectiveIds': completedObjectiveIds,
     'storyFlags': storyFlags,
     'scheduledEvents': scheduledEvents,
     'seenChapterIds': seenChapterIds,
@@ -315,6 +340,8 @@ class GameState {
     final rawTeam = json['team'];
     final rawSeen = json['seenEventIds'];
     final rawFlags = json['storyFlags'];
+    final rawCounts = json['actionCounts'];
+    final rawObjectives = json['completedObjectiveIds'];
     final rawScheduled = json['scheduledEvents'];
     final rawChapters = json['seenChapterIds'];
     return GameState(
@@ -352,6 +379,15 @@ class GameState {
       seenEventIds: rawSeen is List
           ? rawSeen.whereType<String>().toList(growable: false)
           : const [],
+      actionCounts: rawCounts is Map
+          ? {
+              for (final entry in rawCounts.entries)
+                if (entry.key is String) '${entry.key}': readInt(entry.value),
+            }
+          : const {},
+      completedObjectiveIds: rawObjectives is List
+          ? rawObjectives.whereType<String>().toList(growable: false)
+          : const [],
       storyFlags: rawFlags is List
           ? rawFlags.whereType<String>().toList(growable: false)
           : const [],
@@ -385,6 +421,8 @@ class GameState {
       listEquals(other.team, team) &&
       listEquals(other.seenEventIds, seenEventIds) &&
       listEquals(other.storyFlags, storyFlags) &&
+      listEquals(other.completedObjectiveIds, completedObjectiveIds) &&
+      _mapEquals(other.actionCounts, actionCounts) &&
       listEquals(other.seenChapterIds, seenChapterIds) &&
       _mapEquals(other.scheduledEvents, scheduledEvents);
 
@@ -405,6 +443,8 @@ class GameState {
     listHash(team),
     listHash(seenEventIds),
     listHash(storyFlags),
+    listHash(completedObjectiveIds),
+    listHash(actionCounts.keys.toList()..sort()),
     listHash(seenChapterIds),
     listHash(scheduledEvents.keys.toList()..sort()),
   );

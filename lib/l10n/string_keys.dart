@@ -168,6 +168,7 @@ enum StringKey {
   gameOverShareButton,
   gameOverShareFailed,
   gameOverScoreCardTitle,
+  gameOverPlayStyle,
   gameOverShareSubject,
   gameOverShareText,
 
@@ -200,6 +201,13 @@ enum StringKey {
   commonNewGameConfirmBody,
   commonSettings,
   commonLanguage,
+
+  // --- Görevler (yönlendirme) ---
+  objectiveLabel,
+  objectiveCompletedTitle,
+  objectiveAllDone,
+  objectiveShowMe,
+  objectiveRewardHint,
 
   // --- Bölümler (hikâye) ---
   chapterLabel,

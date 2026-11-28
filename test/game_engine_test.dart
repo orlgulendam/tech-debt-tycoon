@@ -753,6 +753,97 @@ void main() {
     });
   });
 
+  group('görevler', () {
+    test('yeni oyunda ilk hedef işe alım', () {
+      final objective = GameEngine.currentObjective(GameState.newGame());
+      expect(objective, isNotNull);
+      expect(objective!.id, 'first_hire');
+    });
+
+    test('tamamlanan hedef bir sonrakine geçer', () {
+      final hired = GameState.newGame().copyWith(
+        team: [kSeniorHire.copyWith(id: 's1')],
+      );
+      final resolved = GameEngine.resolveObjectives(hired);
+
+      expect(resolved.completed.map((o) => o.id), contains('first_hire'));
+      expect(
+        GameEngine.currentObjective(resolved.state)?.id,
+        isNot('first_hire'),
+      );
+    });
+
+    test('aynı hedef iki kez tamamlanmaz', () {
+      var state = GameState.newGame().copyWith(
+        team: [kSeniorHire.copyWith(id: 's1')],
+      );
+      state = GameEngine.resolveObjectives(state).state;
+      final second = GameEngine.resolveObjectives(state);
+
+      expect(second.completed, isEmpty);
+      expect(
+        state.completedObjectiveIds.where((id) => id == 'first_hire').length,
+        1,
+      );
+    });
+
+    test('haftası gelmemiş hedef tamamlanmış sayılmaz', () {
+      // Borç hedefi 6. haftada açılıyor; 1. haftada borç düşük olsa da
+      // kendiliğinden bitmemeli.
+      final start = GameState.newGame().copyWith(techDebt: 5);
+      final resolved = GameEngine.resolveObjectives(start);
+      expect(
+        resolved.completed.map((o) => o.id),
+        isNot(contains('debt_under_control')),
+      );
+    });
+
+    test('sprint oynamak aksiyon sayacını artırır', () {
+      final result = GameEngine.playSprint(
+        GameState.newGame(),
+        kShipFeatureAction,
+        random: noEvents,
+      );
+      expect(result.state.actionCount(kShipFeatureAction.id), 1);
+      expect(result.state.totalActions, 1);
+    });
+
+    test('aksiyon sayan hedef sprint ile tamamlanır', () {
+      var state = GameState.newGame();
+      state = GameEngine.playSprint(
+        state,
+        kShipFeatureAction,
+        random: noEvents,
+      ).state;
+      final resolved = GameEngine.resolveObjectives(state);
+      expect(resolved.completed.map((o) => o.id), contains('first_feature'));
+    });
+
+    test('tamamlanan hedefler ipucu hakkı kazandırır ama sınırlı', () {
+      final base = GameState.newGame();
+      final baseAllowance = GameEngine.totalHintAllowance(base);
+
+      final withOne = base.copyWith(completedObjectiveIds: const ['a']);
+      expect(GameEngine.totalHintAllowance(withOne), baseAllowance + 1);
+
+      final withMany = base.copyWith(
+        completedObjectiveIds: const ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
+      );
+      expect(
+        GameEngine.totalHintAllowance(withMany),
+        baseAllowance + GameBalance.maxObjectiveHints,
+      );
+    });
+
+    test('bütün hedefler bitince null döner', () {
+      final done = GameState.newGame().copyWith(
+        week: 99,
+        completedObjectiveIds: kObjectives.map((o) => o.id).toList(),
+      );
+      expect(GameEngine.currentObjective(done), isNull);
+    });
+  });
+
   group('bölümler', () {
     test('değerleme arttıkça bölüm ilerler', () {
       final early = GameState.newGame();

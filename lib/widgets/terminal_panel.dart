@@ -25,6 +25,7 @@ class TerminalPanel extends StatefulWidget {
     super.key,
     this.animate = true,
     this.lineDelay = const Duration(milliseconds: 260),
+    this.onDone,
   });
 
   /// Gösterilecek satırlar.
@@ -35,6 +36,12 @@ class TerminalPanel extends StatefulWidget {
 
   /// Satırlar arası gecikme.
   final Duration lineDelay;
+
+  /// Son satır da yazıldığında çağrılır.
+  ///
+  /// Sahnenin geri kalanı (karakterin yorumu) bunu bekliyor: terminal
+  /// yazarken aynı anda biri konuşursa ikisi de okunmuyor.
+  final VoidCallback? onDone;
 
   @override
   State<TerminalPanel> createState() => _TerminalPanelState();
@@ -58,14 +65,30 @@ class _TerminalPanelState extends State<TerminalPanel> {
     _timer?.cancel();
     if (!widget.animate || _reduceMotion) {
       setState(() => _visible = widget.lines.length);
+      _notifyDone();
       return;
     }
 
     setState(() => _visible = 0);
     _timer = Timer.periodic(widget.lineDelay, (timer) {
       if (!mounted) return timer.cancel();
-      if (_visible >= widget.lines.length) return timer.cancel();
+      if (_visible >= widget.lines.length) {
+        timer.cancel();
+        return _notifyDone();
+      }
       setState(() => _visible++);
+    });
+  }
+
+  /// `onDone`'u kare sonunda çağırır.
+  ///
+  /// Build sırasında tetiklenebildiği için doğrudan çağırmak setState
+  /// hatası veriyor.
+  void _notifyDone() {
+    final callback = widget.onDone;
+    if (callback == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) callback();
     });
   }
 
@@ -73,6 +96,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
   void _skip() {
     _timer?.cancel();
     setState(() => _visible = widget.lines.length);
+    _notifyDone();
   }
 
   @override

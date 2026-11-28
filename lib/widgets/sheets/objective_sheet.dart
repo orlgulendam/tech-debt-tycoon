@@ -18,7 +18,7 @@ import 'sheet_scaffold.dart';
 ///
 /// Tek bir kesinti içinde "oldu → anlamı bu → sırada bu var" zinciri
 /// kuruluyor. Hedef başına bir panel, haftada en fazla bir kez.
-class ObjectiveSheet extends ConsumerWidget {
+class ObjectiveSheet extends ConsumerStatefulWidget {
   const ObjectiveSheet({required this.completed, this.next, super.key});
 
   /// Tamamlanan hedef.
@@ -28,12 +28,31 @@ class ObjectiveSheet extends ConsumerWidget {
   final Objective? next;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ObjectiveSheet> createState() => _ObjectiveSheetState();
+}
+
+class _ObjectiveSheetState extends ConsumerState<ObjectiveSheet> {
+  /// Terminal dökümü bitti mi?
+  ///
+  /// Bitmeden karakterler konuşmuyor: aynı anda üç yerde metin akarsa
+  /// oyuncu hiçbirini okumuyor.
+  bool _terminalDone = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Döküm yoksa bekleyecek bir şey de yok.
+    _terminalDone = widget.completed.terminalLines.isEmpty;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final completed = widget.completed;
     final strings = ref.watch(stringsProvider);
     final characters = ref.watch(contentProvider).characters;
     final textTheme = Theme.of(context).textTheme;
     final accent = AppColors.forCharacter(completed.speakerId);
-    final upcoming = next;
+    final upcoming = widget.next;
 
     return SheetScaffold(
       title: strings[StringKey.objectiveCompletedTitle],
@@ -63,15 +82,28 @@ class ObjectiveSheet extends ConsumerWidget {
 
         if (completed.terminalLines.isNotEmpty) ...[
           const SizedBox(height: AppDimens.gapMd),
-          TerminalPanel(lines: completed.terminalLines),
+          TerminalPanel(
+            lines: completed.terminalLines,
+            onDone: () {
+              if (!_terminalDone) setState(() => _terminalDone = true);
+            },
+          ),
         ],
 
         if (completed.payoff.isNotEmpty) ...[
           const SizedBox(height: AppDimens.gapLg),
-          CharacterBubble(
-            character: _characterById(characters, completed.speakerId),
-            line: completed.payoff,
-            accentColor: accent,
+          // Görünmezken de yer tutuyor: belirince alttaki buton
+          // zıplamasın. Anahtar değişince balon yeniden kurulup
+          // repliği baştan yazıyor.
+          Opacity(
+            opacity: _terminalDone ? 1 : 0,
+            child: CharacterBubble(
+              key: ValueKey(_terminalDone),
+              character: _characterById(characters, completed.speakerId),
+              line: completed.payoff,
+              accentColor: accent,
+              animate: _terminalDone,
+            ),
           ),
         ],
 
@@ -86,11 +118,14 @@ class ObjectiveSheet extends ConsumerWidget {
           const SizedBox(height: AppDimens.gapXs),
           Text(upcoming.title, style: textTheme.titleSmall),
           const SizedBox(height: AppDimens.gapSm),
+          // Brifing daktilo efektiyle yazılmıyor: bu, sahnenin
+          // kapanışı değil, oyuncunun geri dönüp okuyacağı metin.
           CharacterBubble(
             character: _characterById(characters, upcoming.speakerId),
             line: upcoming.hint,
             accentColor: AppColors.forCharacter(upcoming.speakerId),
             dense: true,
+            animate: false,
           ),
         ],
         const SizedBox(height: AppDimens.gapSm),

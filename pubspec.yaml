@@ -72,6 +72,10 @@ flutter:
   #
   # Oyun tamamen çevrimdışı çalışmak zorunda. Font Flutter'ın standart
   # `fonts:` bildirimiyle gömülüyor; çalışma anında indirme yok, ağ yok.
+  assets:
+    # Karakter avatarlari (tool/make_avatars.py ile uretiliyor).
+    - assets/avatars/
+
   fonts:
     - family: JetBrains Mono
       fonts:

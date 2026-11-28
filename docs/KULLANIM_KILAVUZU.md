@@ -21,7 +21,19 @@ karşılaşırsın.
 
 ---
 
-## 2. Beş kaynak
+## 2. Senin karakterin
+
+Oyuna ilk girdiğinde kendine bir **ad** ve **avatar** seçersin. Bu
+sadece süs değil:
+
+- Ofis ekranı sana adınla sesleniyor.
+- Skor karnende senin adın ve yüzün var — paylaştığında "birinin"
+  karnesi oluyor, anonim bir tablo değil.
+- Profil oyuna değil **sana** ait: yeni oyun başlattığında sıfırlanmaz.
+
+Sağ üstteki avatarına dokunarak istediğin zaman değiştirebilirsin.
+
+## 3. Beş kaynak
 
 Ekranın üstündeki panelde her zaman beş sayı var. Oyun bu beşinin
 birbirine bağlı olması üzerine kurulu.
@@ -65,7 +77,7 @@ Ekibin hâli. Bir ölüm koşulundan çok bir **verimlilik vergisi**:
 
 ---
 
-## 3. Haftalık aksiyonlar
+## 4. Haftalık aksiyonlar
 
 Her hafta **tek bir** aksiyon seçersin. Kartların üstünde etkileri
 yazılıdır — oyun sürpriz ceza üzerine değil, bilinçli ödün verme
@@ -85,7 +97,7 @@ her seferinde sunucuları yakar.
 
 ---
 
-## 4. İşe alım
+## 5. İşe alım
 
 Dört aday var. Her birinin haftalık maaşı, gelir katkısı ve **pasif
 teknik borç etkisi** farklı.
@@ -107,7 +119,7 @@ gösterir.
 
 ---
 
-## 5. Olay kartları
+## 6. Olay kartları
 
 Hafta kapandığında bir olay çıkabilir (ilk hafta hariç). Teknik borcun
 yüksekse olay çıkma ihtimali artar — borçlu kod daha çok sürpriz üretir.
@@ -125,7 +137,7 @@ ertelersen daha az kazanır, krizi çözmüş olursun.
 
 ---
 
-## 6. Danışman (ipucu sistemi)
+## 7. Danışman (ipucu sistemi)
 
 Ofis ekranındaki **Danışman** satırına dokunursan o anki durumunun en
 kritik sorununu ve ne yapman gerektiğini söyler.
@@ -141,7 +153,7 @@ Danışman tek bir şey söyler, liste vermez: en acil olan ne ise onu.
 
 ---
 
-## 7. Ekranlar
+## 8. Ekranlar
 
 ### 🖥 Ofis
 Ana ekran. Metrikler, duruma göre konuşan karakterler, danışman ve
@@ -163,7 +175,7 @@ sonundaki CTO notu.
 
 ---
 
-## 8. Karakterler
+## 9. Karakterler
 
 | | |
 | --- | --- |
@@ -177,7 +189,7 @@ Elif, bütçe kritikse Mert.
 
 ---
 
-## 9. Kazanmak için strateji
+## 10. Kazanmak için strateji
 
 1. **Erken işe al.** Tek başına 1.000.000$'a çıkamazsın. Bütçen uygunsa
    ilk haftalarda birini al; gelir katkısı erken başlasın.
@@ -196,7 +208,7 @@ Elif, bütçe kritikse Mert.
 
 ---
 
-## 10. Oyun sonu
+## 11. Oyun sonu
 
 Oyun bittiğinde bir **CTO Karnesi** çıkar: kaç hafta dayandığın, final
 değerlemen, çözdüğün kriz sayısı ve son teknik borç/moral durumun.
@@ -207,7 +219,7 @@ bıraktığın oyun kaydedilmez — yarıda bırakılan oyun bir sonuç değildi
 
 ---
 
-## 11. Sık sorulanlar
+## 12. Sık sorulanlar
 
 **İnternet gerekiyor mu?**
 Hayır. Oyun tamamen çevrimdışı çalışır. Reklamlar bile sahtedir.

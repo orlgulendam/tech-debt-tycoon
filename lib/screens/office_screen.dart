@@ -28,6 +28,9 @@ class OfficeScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(AppDimens.screenPadding),
       children: [
+        // Oyuncuyu adıyla karşıla: kararların kime ait olduğu belli olsun.
+        _Greeting(profile: ref.watch(ctoProfileProvider), week: state.week),
+        const SizedBox(height: AppDimens.gapMd),
         ResourceHeader(state: state),
         const SizedBox(height: AppDimens.gapLg),
 
@@ -41,15 +44,7 @@ class OfficeScreen extends ConsumerWidget {
           _AdvisorRow(hint: hint),
           const SizedBox(height: AppDimens.gapLg),
 
-          SectionLabel(
-            strings[StringKey.officeActionsSectionTitle],
-            trailing: Text(
-              strings.format(StringKey.officeWeekLabel, {
-                'week': '${state.week}',
-              }),
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ),
+          SectionLabel(strings[StringKey.officeActionsSectionTitle]),
           Text(
             strings[StringKey.officeChooseAction],
             style: Theme.of(context).textTheme.bodySmall,
@@ -135,6 +130,46 @@ class OfficeScreen extends ConsumerWidget {
   }
 }
 
+/// Oyuncuya adıyla seslenen karşılama satırı.
+class _Greeting extends ConsumerWidget {
+  const _Greeting({required this.profile, required this.week});
+
+  final CtoProfile profile;
+  final int week;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(stringsProvider);
+    final textTheme = Theme.of(context).textTheme;
+
+    return Row(
+      children: [
+        CtoAvatar(avatarId: profile.avatarId, size: 40),
+        const SizedBox(width: AppDimens.gapMd),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                strings.format(StringKey.ctoGreeting, {
+                  'name': profile.displayName,
+                }),
+                style: textTheme.titleMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                strings.format(StringKey.officeWeekLabel, {'week': '$week'}),
+                style: textTheme.labelSmall,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// O anki duruma uygun karakter yorumu.
 ///
 /// Hangi karakterin konuşacağı duruma göre seçiliyor: teknik borç
@@ -153,11 +188,9 @@ class _StatusComment extends StatelessWidget {
     final line = character?.dialogueAt(situation, state.week);
     if (line == null) return const SizedBox.shrink();
 
-    return CharacterBubble(
-      character: character,
-      line: line,
-      accentColor: _accentFor(situation),
-    );
+    // Renk karakterin kendisinden geliyor: oyuncu kimin konuştuğunu
+    // avatara bakmadan da anlasın.
+    return CharacterBubble(character: character, line: line);
   }
 
   /// Duruma göre (konu, konuşan) seçer.
@@ -180,13 +213,6 @@ class _StatusComment extends StatelessWidget {
     const speakers = ['can', 'elif', 'zeynep', 'mert'];
     return speakers[state.week % speakers.length];
   }
-
-  Color _accentFor(DialogueSituation situation) => switch (situation) {
-    DialogueSituation.highTechDebt => AppColors.warning,
-    DialogueSituation.lowMorale => AppColors.danger,
-    DialogueSituation.lowBudget => AppColors.warning,
-    _ => AppColors.info,
-  };
 
   Character? _byId(String id) {
     for (final character in characters) {

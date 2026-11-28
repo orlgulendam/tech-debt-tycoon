@@ -4,6 +4,7 @@ import 'package:riverpod/riverpod.dart';
 
 import '../data/game_content.dart';
 import '../l10n/l10n.dart';
+import '../models/cto_profile.dart';
 import '../services/ad_service.dart';
 import '../services/haptics_service.dart';
 import '../services/hint_service.dart';
@@ -92,6 +93,25 @@ final shareServiceProvider = Provider<ShareService>((ref) {
 /// Tek bir yerden gelmesi önemli: testler bunu sabit tohumlu bir [Random]
 /// ile override edip bütün oyunu deterministik hâle getirebiliyor.
 final randomProvider = Provider<Random>((ref) => Random());
+
+/// Oyuncunun CTO profili (ad + avatar).
+final ctoProfileProvider = NotifierProvider<CtoProfileController, CtoProfile>(
+  CtoProfileController.new,
+);
+
+/// CTO profilini tutan ve kaydeden controller.
+class CtoProfileController extends Notifier<CtoProfile> {
+  @override
+  CtoProfile build() => ref.read(storageServiceProvider).ctoProfile;
+
+  /// Profili günceller ve kaydeder.
+  Future<void> update({String? name, String? avatarId}) async {
+    final next = state.copyWith(name: name, avatarId: avatarId);
+    if (next == state) return;
+    state = next;
+    await ref.read(storageServiceProvider).setCtoProfile(next);
+  }
+}
 
 /// Onboarding daha önce tamamlandı mı?
 final onboardingProvider = NotifierProvider<OnboardingController, bool>(

@@ -85,6 +85,19 @@ class HiveStorageService implements StorageService {
   Future<void> clearRecords() => _requireBox.delete(StorageKeys.records);
 
   @override
+  CtoProfile get ctoProfile {
+    final raw = _requireBox.get(StorageKeys.ctoProfile);
+    if (raw is! String || raw.isEmpty) return CtoProfile.initial;
+    final decoded = _decodeMap(raw);
+    if (decoded == null) return CtoProfile.initial;
+    return CtoProfile.fromJson(decoded);
+  }
+
+  @override
+  Future<void> setCtoProfile(CtoProfile profile) =>
+      _requireBox.put(StorageKeys.ctoProfile, jsonEncode(profile.toJson()));
+
+  @override
   bool get onboardingCompleted {
     final raw = _requireBox.get(StorageKeys.onboardingCompleted);
     return raw is bool ? raw : false;

@@ -2,64 +2,70 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/game_state.dart';
 
-/// Oyunun renk paleti.
+/// Oyunun renk paleti — "Aydınlık Ofis".
 ///
-/// Estetik referansı bir IDE / terminal penceresi: koyu slate arka plan,
-/// üstünde neon yeşil, kehribar ve kırmızı durum renkleri. Renkler
-/// doğrudan widget'lara yazılmaz; hepsi buradan okunur.
+/// Sıcak gri bir zemin, beyaz kartlar ve koyu metin. Nötrler bilinçli
+/// olarak saf gri değil: zeminde hafif sıcak (bej) bir sapma var, böylece
+/// ekran steril bir tablo gibi değil bir ofis gibi duruyor.
+///
+/// Renkler doğrudan widget'lara yazılmaz; hepsi buradan okunur. Metriğe
+/// göre renk seçimi de burada ([forTechDebt], [forMorale], [forBudget]),
+/// böylece "hangi sayı ne zaman kırmızı olur" kararı tek yerde durur.
 abstract final class AppColors {
-  // --- Arka plan katmanları ---------------------------------------------
-  // Üç kademe: ekran zemini, kart, kart içi vurgu. Koyu temada derinlik
-  // gölgeyle değil bu kademelerle anlatılır.
+  // --- Zemin katmanları --------------------------------------------------
+  // Üç kademe: ekran zemini, kart, kart içi vurgu. Açık temada derinlik
+  // kademe + ince kenarlıkla anlatılıyor, ağır gölgeyle değil.
 
-  /// Ekran zemini (editör arka planı).
-  static const Color background = Color(0xFF0B0F14);
+  /// Ekran zemini (sıcak kırık beyaz).
+  static const Color background = Color(0xFFF5F3EF);
 
   /// Kart ve panel zemini.
-  static const Color surface = Color(0xFF151B23);
+  static const Color surface = Color(0xFFFFFFFF);
 
-  /// Kart içindeki vurgulu alan (girinti, seçili satır).
-  static const Color surfaceAlt = Color(0xFF1E2630);
+  /// Kart içindeki vurgulu alan (girinti, çubuk arkaplanı, seçili satır).
+  static const Color surfaceAlt = Color(0xFFEFEBE4);
 
   /// Kenarlık ve ayırıcı çizgiler.
-  static const Color border = Color(0xFF2A3340);
+  static const Color border = Color(0xFFDCD6CB);
 
   // --- Metin -------------------------------------------------------------
 
   /// Ana metin.
-  static const Color textPrimary = Color(0xFFE6EDF3);
+  static const Color textPrimary = Color(0xFF1C2430);
 
   /// İkincil metin (açıklama, alt satır).
-  static const Color textSecondary = Color(0xFF8B98A5);
+  static const Color textSecondary = Color(0xFF5A6675);
 
   /// Soluk metin (etiket, yardımcı not).
-  static const Color textMuted = Color(0xFF5A6673);
+  static const Color textMuted = Color(0xFF8A94A3);
 
-  /// Koyu zemin üstünde değil, neon zemin üstünde kullanılacak metin.
-  static const Color textOnAccent = Color(0xFF07130D);
+  /// Renkli zemin üstünde kullanılacak metin.
+  static const Color textOnAccent = Color(0xFFFFFFFF);
 
   // --- Durum renkleri ----------------------------------------------------
+  // Açık zeminde okunabilmeleri için koyulaştırıldılar: koyu temadaki
+  // neon tonlar beyaz üstünde kontrastı tutturamıyordu.
 
-  /// Neon yeşil: iyi durum, başarı, birincil eylem.
-  static const Color good = Color(0xFF3FE08F);
+  /// Yeşil: iyi durum, başarı, birincil eylem.
+  static const Color good = Color(0xFF12A65B);
 
-  /// Kehribar: uyarı, dikkat gerektiren durum.
-  static const Color warning = Color(0xFFF5B942);
+  /// Turuncu: uyarı, dikkat gerektiren durum.
+  static const Color warning = Color(0xFFD98324);
 
   /// Kırmızı: tehlike, kayıp, kritik durum.
-  static const Color danger = Color(0xFFF4635B);
+  static const Color danger = Color(0xFFD94F4F);
 
-  /// Camgöbeği: bilgi, değerleme, nötr vurgu.
-  static const Color info = Color(0xFF56B6C2);
+  /// Mavi: bilgi, değerleme, nötr vurgu.
+  static const Color info = Color(0xFF2E72C8);
 
   /// Mor: sözlük ve eğitici içerik vurgusu.
-  static const Color accent = Color(0xFFC678DD);
+  static const Color accent = Color(0xFF7B52C7);
 
   // --- Metriğe göre renk -------------------------------------------------
 
   /// Teknik borç seviyesinin rengi.
   ///
-  /// Düşükken yeşil, kritik eşiği geçince kehribar, tehlikeliyken kırmızı.
+  /// Düşükken yeşil, kritik eşiği geçince turuncu, tehlikeliyken kırmızı.
   /// Oyuncu sayıyı okumadan da durumu görsün diye.
   static Color forTechDebt(int techDebt) {
     if (techDebt >= 80) return danger;
@@ -89,4 +95,16 @@ abstract final class AppColors {
     final positive = inverted ? delta < 0 : delta > 0;
     return positive ? good : danger;
   }
+
+  /// Karakterin kendi vurgu rengi.
+  ///
+  /// Her karakterin konuşma balonu kendi rengini taşıyor; oyuncu kimin
+  /// konuştuğunu avatara bakmadan da anlıyor.
+  static Color forCharacter(String characterId) => switch (characterId) {
+    'mert' => warning,
+    'zeynep' => good,
+    'can' => info,
+    'elif' => accent,
+    _ => info,
+  };
 }

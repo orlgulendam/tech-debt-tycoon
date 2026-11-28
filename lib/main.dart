@@ -69,10 +69,9 @@ class TechDebtTycoonApp extends ConsumerWidget {
     return MaterialApp(
       title: strings[StringKey.appTitle],
       debugShowCheckedModeBanner: false,
-      // Yalnızca koyu tema: IDE/terminal estetiği açık temada anlamını
-      // yitiriyor (bkz. `lib/theme/app_theme.dart`).
-      theme: AppTheme.dark(),
-      themeMode: ThemeMode.dark,
+      // Tek tema: "Aydınlık Ofis" (bkz. `lib/theme/app_theme.dart`).
+      theme: AppTheme.light(),
+      themeMode: ThemeMode.light,
       home: const _AppEntry(),
     );
   }

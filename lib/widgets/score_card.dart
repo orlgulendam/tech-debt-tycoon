@@ -5,6 +5,7 @@ import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
 import '../theme/theme.dart';
+import 'cto_avatar.dart';
 
 /// Paylaşılabilir CTO karnesi.
 ///
@@ -25,6 +26,7 @@ class ScoreCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
+    final profile = ref.watch(ctoProfileProvider);
     final textTheme = Theme.of(context).textTheme;
     final won = state.status == GameStatus.won;
     final accent = won ? AppColors.good : AppColors.danger;
@@ -66,20 +68,44 @@ class ScoreCard extends ConsumerWidget {
           ),
           const SizedBox(height: AppDimens.gapLg),
 
+          // Oyuncunun kendisi karnenin üstünde: paylaşılan görsel
+          // "birinin" karnesi olsun, anonim bir tablo değil.
           Row(
             children: [
-              Icon(
-                won ? AppIcons.unicorn : Icons.dangerous_outlined,
-                color: accent,
-                size: 30,
-              ),
+              CtoAvatar(avatarId: profile.avatarId, size: 44),
               const SizedBox(width: AppDimens.gapMd),
               Expanded(
-                child: Text(
-                  won
-                      ? strings[StringKey.gameOverWonTitle]
-                      : strings[_lossKey(state.lossReason)],
-                  style: textTheme.titleMedium?.copyWith(color: accent),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.displayName,
+                      style: textTheme.titleMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Row(
+                      children: [
+                        Icon(
+                          won ? AppIcons.unicorn : Icons.dangerous_outlined,
+                          color: accent,
+                          size: AppDimens.iconSm,
+                        ),
+                        const SizedBox(width: AppDimens.gapXs),
+                        Expanded(
+                          child: Text(
+                            won
+                                ? strings[StringKey.gameOverWonTitle]
+                                : strings[_lossKey(state.lossReason)],
+                            style: textTheme.titleSmall?.copyWith(
+                              color: accent,
+                            ),
+                            maxLines: 2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],

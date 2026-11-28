@@ -37,26 +37,19 @@ class CharacterBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final accent = accentColor ?? AppColors.info;
+    final accent =
+        accentColor ??
+        (character == null
+            ? AppColors.info
+            : AppColors.forCharacter(character!.id));
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: dense ? 34 : 40,
-          height: dense ? 34 : 40,
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(AppDimens.radiusButton),
-            border: Border.all(color: accent.withValues(alpha: 0.4)),
-          ),
-          child: Icon(
-            character == null
-                ? Icons.terminal
-                : AppIcons.forId(character!.iconId),
-            size: dense ? 18 : 22,
-            color: accent,
-          ),
+        CharacterAvatar(
+          character: character,
+          accentColor: accent,
+          size: dense ? 38 : 46,
         ),
         const SizedBox(width: AppDimens.gapMd),
         Expanded(
@@ -91,6 +84,56 @@ class CharacterBubble extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Karakterin yuvarlak avatarı.
+///
+/// Avatar görselleri `assets/avatars/<kimlik>.png` altında. Karakter yoksa
+/// (anlatıcı konuşuyorsa) ya da görsel bulunamazsa ikona düşer — eksik bir
+/// dosya yüzünden ekranın bozulması en kötü sonuç olurdu.
+class CharacterAvatar extends StatelessWidget {
+  const CharacterAvatar({
+    required this.character,
+    required this.accentColor,
+    super.key,
+    this.size = 46,
+  });
+
+  /// Gösterilecek karakter; `null` ise anlatıcı.
+  final Character? character;
+
+  /// Çerçeve rengi.
+  final Color accentColor;
+
+  /// Kenar uzunluğu.
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final person = character;
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: accentColor.withValues(alpha: 0.12),
+        shape: BoxShape.circle,
+        border: Border.all(color: accentColor.withValues(alpha: 0.55)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: person == null
+          ? Icon(Icons.terminal, size: size * 0.46, color: accentColor)
+          : Image.asset(
+              'assets/avatars/${person.id}.png',
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stack) => Icon(
+                AppIcons.forId(person.iconId),
+                size: size * 0.46,
+                color: accentColor,
+              ),
+            ),
     );
   }
 }

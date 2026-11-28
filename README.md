@@ -13,7 +13,8 @@ Kaybetme yolları:
 | Ekip morali %0 | Toplu istifa |
 
 Flutter ile yazıldı, tamamen çevrimdışı çalışır, dikey (portrait) modda tek
-elle oynanır.
+elle oynanır. Oyuncu kendi CTO karakterini (ad + avatar) seçer; ekip ona
+adıyla seslenir ve skor karnesinde o isim yazar.
 
 ## Durum
 
@@ -29,6 +30,7 @@ Geliştirme aşamalı yürüyor:
 | Belge | İçerik |
 | --- | --- |
 | [Kullanım Kılavuzu](docs/KULLANIM_KILAVUZU.md) | Oyunun tam kuralları, kaynaklar, strateji |
+| [Rakip Analizi](docs/RAKIP_ANALIZI.md) | Benzer oyunların eleştirileri ve bizim cevaplarımız |
 | [Mağaza Yayın Hazırlığı](docs/MAGAZA_YAYIN.md) | İmzalama, ikon, kontrol listesi |
 | [Mağaza Metinleri](docs/MAGAZA_METINLERI.md) | Play/App Store listeleme metinleri |
 | [Gizlilik Politikası](docs/GIZLILIK.md) | Veri toplanmıyor |
@@ -125,6 +127,8 @@ docs/                          # kılavuz, mağaza ve gizlilik belgeleri
 
 ### Mimari kararlar
 
+- **Görsel yön:** Tek tema, "Aydınlık Ofis" — sıcak kırık beyaz zemin,
+  beyaz kartlar, koyu metin. Nötrler bilinçli olarak saf gri değil.
 - **Durum yönetimi:** Riverpod. `lib/providers/` bilinçli olarak **saf Dart**
   `riverpod` paketini kullanıyor; `flutter_riverpod`'a yalnızca widget'lar
   dokunuyor. Böylece bütün oyun mantığı `dart test` ile test edilebiliyor.
@@ -178,10 +182,11 @@ Bütün ayar düğmeleri tek dosyada: `lib/data/game_balance.dart`.
 
 | Veri | Adet |
 | --- | --- |
-| Ana karakter | 4 (Mert, Zeynep, Can, Elif) |
+| Ana karakter | 4 (Mert, Zeynep, Can, Elif) — avatarlı |
+| Oyuncu avatarı | 6 seçenek |
 | Karakter repliği | 86 (4 karakter × 8 durum) |
 | Haftalık aksiyon | 5 |
 | İşe alım seçeneği | 4 (Junior, Mid, Senior, DevOps) |
 | Olay kartı | 14 (41 seçenek) |
 | Sözlük terimi | 17 |
-| Metin anahtarı | 171 |
+| Metin anahtarı | 180 |

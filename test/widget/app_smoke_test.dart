@@ -9,7 +9,9 @@ import 'package:tech_debt_tycoon/l10n/l10n.dart';
 import 'package:tech_debt_tycoon/main.dart';
 import 'package:tech_debt_tycoon/models/models.dart';
 import 'package:tech_debt_tycoon/providers/providers.dart';
+import 'package:tech_debt_tycoon/widgets/widgets.dart';
 import 'package:tech_debt_tycoon/screens/home_shell.dart';
+import 'package:tech_debt_tycoon/screens/cto_setup_screen.dart';
 import 'package:tech_debt_tycoon/screens/onboarding_screen.dart';
 import 'package:tech_debt_tycoon/services/share_service.dart';
 import 'package:tech_debt_tycoon/services/storage_service.dart';
@@ -89,16 +91,46 @@ void main() {
       );
     });
 
-    testWidgets('atla tanıtımı kapatır ve kaydeder', (tester) async {
+    testWidgets('atla CTO kurulumuna götürür, oyunu atlamaz', (tester) async {
       useTallPhone(tester);
       final storage = InMemoryStorageService();
       await tester.pumpWidget(app(storage));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text(strings[StringKey.onboardingSkip]));
       await tester.pumpAndSettle();
 
+      // Tanıtımı atlamak karakter kurulumunu atlamıyor: oyuncu yine de
+      // kendine bir ad ve yüz seçiyor.
+      expect(find.byType(CtoSetupScreen), findsOneWidget);
+      expect(storage.onboardingCompleted, isFalse);
+    });
+
+    testWidgets('CTO kurulumu tamamlanınca oyun başlar ve profil kaydedilir', (
+      tester,
+    ) async {
+      useTallPhone(tester);
+      final storage = InMemoryStorageService();
+      await tester.pumpWidget(app(storage));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(strings[StringKey.onboardingSkip]));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'Deniz');
+      // İkinci avatarı seç.
+      await tester.tap(find.byType(CtoAvatar).at(2));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(strings[StringKey.onboardingStart]));
+      await tester.pumpAndSettle();
+
       expect(find.byType(HomeShell), findsOneWidget);
       expect(storage.onboardingCompleted, isTrue);
+      expect(storage.ctoProfile.displayName, 'Deniz');
+      expect(storage.ctoProfile.avatarId, CtoProfile.avatarIds[1]);
+      // Ofis ekranı oyuncuya adıyla sesleniyor.
+      expect(find.textContaining('Deniz'), findsWidgets);
     });
 
     testWidgets('tanıtım tamamlanmışsa doğrudan oyuna girilir', (tester) async {

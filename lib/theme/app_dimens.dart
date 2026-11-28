@@ -26,7 +26,7 @@ abstract final class AppDimens {
   static const double gapXl = 32;
 
   /// Kart köşe yarıçapı.
-  static const double radiusCard = 12;
+  static const double radiusCard = 16;
 
   /// Buton köşe yarıçapı.
   static const double radiusButton = 10;

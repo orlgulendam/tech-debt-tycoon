@@ -22,7 +22,7 @@ abstract final class AppTypography {
 
   /// Monospace metin teması.
   static TextTheme textTheme() {
-    final base = ThemeData.dark(useMaterial3: true).textTheme.apply(
+    final base = ThemeData.light(useMaterial3: true).textTheme.apply(
       fontFamily: fontFamily,
       bodyColor: AppColors.textPrimary,
       displayColor: AppColors.textPrimary,

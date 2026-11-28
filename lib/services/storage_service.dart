@@ -38,6 +38,12 @@ abstract interface class StorageService {
   /// Bütün geçmişi siler.
   Future<void> clearRecords();
 
+  /// Oyuncunun CTO profili (ad + avatar).
+  CtoProfile get ctoProfile;
+
+  /// CTO profilini kaydeder.
+  Future<void> setCtoProfile(CtoProfile profile);
+
   /// Onboarding daha önce tamamlandı mı?
   bool get onboardingCompleted;
 
@@ -72,6 +78,9 @@ abstract final class StorageKeys {
 
   /// Seçili dilin ISO kodu (String).
   static const String language = 'language';
+
+  /// Oyuncunun CTO profilinin JSON'u.
+  static const String ctoProfile = 'ctoProfile';
 }
 
 /// Bellekte tutan, kalıcı olmayan uygulama.
@@ -84,15 +93,18 @@ class InMemoryStorageService implements StorageService {
     List<GameRecord>? records,
     bool onboardingCompleted = false,
     AppLanguage language = AppLanguage.fallback,
+    CtoProfile ctoProfile = CtoProfile.initial,
   }) : _gameState = gameState,
        _records = [...?records],
        _onboardingCompleted = onboardingCompleted,
-       _language = language;
+       _language = language,
+       _ctoProfile = ctoProfile;
 
   GameState? _gameState;
   final List<GameRecord> _records;
   bool _onboardingCompleted;
   AppLanguage _language;
+  CtoProfile _ctoProfile;
 
   /// Kaç kez kayıt yazıldığı. Otomatik kaydın gerçekten çalıştığını
   /// doğrulamak için testlerde kullanılır.
@@ -127,6 +139,14 @@ class InMemoryStorageService implements StorageService {
 
   @override
   Future<void> clearRecords() async => _records.clear();
+
+  @override
+  CtoProfile get ctoProfile => _ctoProfile;
+
+  @override
+  Future<void> setCtoProfile(CtoProfile profile) async {
+    _ctoProfile = profile;
+  }
 
   @override
   bool get onboardingCompleted => _onboardingCompleted;

@@ -197,6 +197,17 @@ enum StringKey {
   commonSettings,
   commonLanguage,
 
+  // --- CTO profili (karakter özelleştirme) ---
+  ctoSetupTitle,
+  ctoSetupSubtitle,
+  ctoNameLabel,
+  ctoNameHint,
+  ctoAvatarLabel,
+  ctoSaveButton,
+  ctoEditTitle,
+  ctoGreeting,
+  ctoScoreCardOwner,
+
   // --- Nasıl oynanır (yardım ekranı) ---
   helpTitle,
   helpGoalTitle,

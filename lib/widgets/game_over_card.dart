@@ -62,6 +62,7 @@ class _GameOverCardState extends ConsumerState<GameOverCard>
 
     final image = await _capture.capturePng();
     final text = strings.format(StringKey.gameOverShareText, {
+      'name': ref.read(ctoProfileProvider).displayName,
       'weeks': '${state.week}',
       'valuation': formatMoney(state.valuation),
       'crises': '${state.resolvedCrises}',

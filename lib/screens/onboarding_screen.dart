@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/l10n.dart';
 import '../providers/providers.dart';
 import '../theme/theme.dart';
+import 'cto_setup_screen.dart';
 
 /// Üç adımlı tanıtım.
 ///
@@ -51,9 +52,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   bool get _isLast => _page == _steps.length - 1;
 
+  /// Karakter kurulum ekranını açar.
+  void _openSetup() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => const CtoSetupScreen(isOnboarding: true),
+      ),
+    );
+  }
+
   void _next() {
     if (_isLast) {
-      _finish();
+      // Son adımdan sonra tanıtım bitmiyor: oyuncu önce kendi
+      // karakterini kuruyor. Onboarding'i o ekran tamamlıyor.
+      //
+      // `push`, `pushReplacement` değil: bu ekran ana rotanın kendisi,
+      // onu değiştirirsek altındaki uygulama kabuğu da gider.
+      _openSetup();
       return;
     }
     _controller.nextPage(
@@ -61,8 +76,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       curve: Curves.easeOut,
     );
   }
-
-  Future<void> _finish() => ref.read(onboardingProvider.notifier).complete();
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +92,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(AppDimens.gapSm),
                 child: TextButton(
-                  onPressed: _finish,
+                  onPressed: _openSetup,
                   child: Text(strings[StringKey.onboardingSkip]),
                 ),
               ),
@@ -156,11 +169,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               padding: const EdgeInsets.all(AppDimens.screenPadding),
               child: FilledButton(
                 onPressed: _next,
-                child: Text(
-                  _isLast
-                      ? strings[StringKey.onboardingStart]
-                      : strings[StringKey.onboardingNext],
-                ),
+                child: Text(strings[StringKey.onboardingNext]),
               ),
             ),
           ],

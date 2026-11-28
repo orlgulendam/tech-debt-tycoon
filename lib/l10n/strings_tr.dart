@@ -193,8 +193,8 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.gameOverScoreCardTitle: 'CTO Karnesi',
   StringKey.gameOverShareSubject: 'Tech Debt Tycoon skorum',
   StringKey.gameOverShareText:
-      'Tech Debt Tycoon\'da {weeks}. haftaya kadar dayandım, şirketi '
-      '{valuation} değerlemeye taşıdım ve {crises} krizi çözdüm. '
+      '{name} olarak Tech Debt Tycoon\'da {weeks}. haftaya kadar dayandım, '
+      'şirketi {valuation} değerlemeye taşıdım ve {crises} krizi çözdüm. '
       'Sen kaç hafta dayanırsın?',
 
   // --- CTO notları ---
@@ -236,6 +236,19 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.commonNewGameConfirmBody: 'Mevcut oyun silinecek. Bu işlem geri alınamaz; tıpkı production\'daki o DELETE gibi.',
   StringKey.commonSettings: 'Ayarlar',
   StringKey.commonLanguage: 'Dil',
+
+  // --- CTO profili ---
+  StringKey.ctoSetupTitle: 'Önce seni tanıyalım',
+  StringKey.ctoSetupSubtitle:
+      'Bu şirketin CTO\'su sensin. Adını ve nasıl göründüğünü seç; '
+      'ekip sana böyle seslenecek, karnende bu isim yazacak.',
+  StringKey.ctoNameLabel: 'Adın',
+  StringKey.ctoNameHint: 'Örneğin: Deniz',
+  StringKey.ctoAvatarLabel: 'Avatarın',
+  StringKey.ctoSaveButton: 'Kaydet',
+  StringKey.ctoEditTitle: 'CTO Profili',
+  StringKey.ctoGreeting: 'Günaydın {name}',
+  StringKey.ctoScoreCardOwner: '{name} · CTO Karnesi',
 
   // --- Nasıl oynanır ---
   StringKey.helpTitle: 'Nasıl Oynanır',

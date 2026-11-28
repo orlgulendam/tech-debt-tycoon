@@ -5,6 +5,7 @@ export 'action_card.dart';
 export 'animated_counter.dart';
 export 'capture_boundary.dart';
 export 'character_bubble.dart';
+export 'cto_avatar.dart';
 export 'effect_summary.dart';
 export 'employee_card.dart';
 export 'game_over_card.dart';

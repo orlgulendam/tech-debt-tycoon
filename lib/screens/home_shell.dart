@@ -5,6 +5,7 @@ import '../l10n/l10n.dart';
 import '../providers/providers.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
+import 'cto_setup_screen.dart';
 import 'glossary_screen.dart';
 import 'help_screen.dart';
 import 'log_screen.dart';
@@ -70,6 +71,21 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       appBar: AppBar(
         title: Text(strings[StringKey.appTitle]),
         actions: [
+          IconButton(
+            tooltip: strings[StringKey.ctoEditTitle],
+            icon: CtoAvatar(
+              avatarId: ref.watch(ctoProfileProvider).avatarId,
+              size: 30,
+            ),
+            onPressed: () {
+              ref.read(hapticsProvider).selection();
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (context) => const CtoSetupScreen(),
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: strings[StringKey.helpTitle],
             icon: const Icon(Icons.help_outline),

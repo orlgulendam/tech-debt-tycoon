@@ -442,6 +442,56 @@ void main() {
     });
   });
 
+  group('CTO profili', () {
+    test('kayıt yoksa varsayılan profil gelir', () {
+      final h = harness();
+      expect(h.container.read(ctoProfileProvider), CtoProfile.initial);
+    });
+
+    test('kayıtlı profil geri yüklenir', () {
+      final storage = InMemoryStorageService(
+        ctoProfile: const CtoProfile(name: 'Deniz', avatarId: 'cto_3'),
+      );
+      final container = ProviderContainer(
+        overrides: [storageServiceProvider.overrideWithValue(storage)],
+      );
+      addTearDown(container.dispose);
+
+      expect(container.read(ctoProfileProvider).displayName, 'Deniz');
+      expect(container.read(ctoProfileProvider).avatarId, 'cto_3');
+    });
+
+    test('profil güncellenince kaydedilir', () async {
+      final h = harness();
+      await h.container
+          .read(ctoProfileProvider.notifier)
+          .update(name: 'Ece', avatarId: 'cto_5');
+
+      expect(h.container.read(ctoProfileProvider).displayName, 'Ece');
+      expect(h.storage.ctoProfile.avatarId, 'cto_5');
+    });
+
+    test('aynı değerle güncelleme kayıt yazmaz', () async {
+      final h = harness();
+      final notifier = h.container.read(ctoProfileProvider.notifier);
+
+      await notifier.update(name: 'Ece');
+      final first = h.storage.ctoProfile;
+      await notifier.update(name: 'Ece');
+
+      expect(h.storage.ctoProfile, first);
+    });
+
+    test('yeni oyun profili sıfırlamaz', () {
+      final h = harness();
+      h.container.read(ctoProfileProvider.notifier).update(name: 'Deniz');
+      h.container.read(gameControllerProvider.notifier).startNewGame();
+
+      // Profil oyuna değil oyuncuya ait: oyunlar arasında kalır.
+      expect(h.container.read(ctoProfileProvider).displayName, 'Deniz');
+    });
+  });
+
   group('uçtan uca oyun', () {
     test('rastgele oynanan oyun ya biter ya da geçerli kalır', () {
       final h = harness(random: Random(1234));

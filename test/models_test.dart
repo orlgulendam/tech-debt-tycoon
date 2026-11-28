@@ -378,6 +378,66 @@ void main() {
     });
   });
 
+  group('CtoProfile', () {
+    test('varsayılan profil ad ve avatar taşır', () {
+      expect(CtoProfile.initial.displayName, CtoProfile.defaultName);
+      expect(CtoProfile.initial.avatarId, isIn(CtoProfile.avatarIds));
+      expect(CtoProfile.initial.isCustomized, isFalse);
+    });
+
+    test('boş ad varsayılana düşer', () {
+      const profile = CtoProfile(name: '   ', avatarId: 'cto_1');
+      expect(profile.displayName, CtoProfile.defaultName);
+      expect(profile.isCustomized, isFalse);
+    });
+
+    test('ad kırpılır', () {
+      const profile = CtoProfile(name: '  Deniz  ', avatarId: 'cto_2');
+      expect(profile.displayName, 'Deniz');
+      expect(profile.isCustomized, isTrue);
+    });
+
+    test('avatar yolu kimlikle eşleşir', () {
+      const profile = CtoProfile(name: 'A', avatarId: 'cto_3');
+      expect(profile.avatarAsset, 'assets/avatars/cto_3.png');
+    });
+
+    test('JSON gidiş-dönüşü değeri korur', () {
+      const profile = CtoProfile(name: 'Deniz', avatarId: 'cto_4');
+      expect(CtoProfile.fromJson(profile.toJson()), profile);
+    });
+
+    test('tanınmayan avatar kimliği varsayılana düşer', () {
+      final restored = CtoProfile.fromJson({
+        'name': 'Deniz',
+        'avatarId': 'silinmis_avatar',
+      });
+      expect(restored.avatarId, CtoProfile.defaultAvatarId);
+      expect(restored.name, 'Deniz');
+    });
+
+    test('bozuk/eksik kayıt güvenli varsayılana düşer', () {
+      final restored = CtoProfile.fromJson(<String, dynamic>{});
+      expect(restored.displayName, CtoProfile.defaultName);
+      expect(restored.avatarId, CtoProfile.defaultAvatarId);
+    });
+
+    test('copyWith verilmeyen alanı korur', () {
+      const profile = CtoProfile(name: 'Deniz', avatarId: 'cto_1');
+      expect(profile.copyWith(avatarId: 'cto_5').name, 'Deniz');
+      expect(profile.copyWith(name: 'Ece').avatarId, 'cto_1');
+    });
+
+    test('seçilebilir avatar listesi tekil ve boş değil', () {
+      expect(CtoProfile.avatarIds, isNotEmpty);
+      expect(
+        CtoProfile.avatarIds.toSet(),
+        hasLength(CtoProfile.avatarIds.length),
+      );
+      expect(CtoProfile.avatarIds, contains(CtoProfile.defaultAvatarId));
+    });
+  });
+
   group('model_utils', () {
     test('listEquals eleman eleman karşılaştırır', () {
       expect(listEquals<int>(null, null), isTrue);

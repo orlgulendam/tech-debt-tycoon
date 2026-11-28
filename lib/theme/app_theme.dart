@@ -4,15 +4,15 @@ import 'app_colors.dart';
 import 'app_dimens.dart';
 import 'app_typography.dart';
 
-/// Uygulamanın tek teması.
+/// Uygulamanın tek teması — "Aydınlık Ofis".
 ///
-/// Oyun yalnızca koyu temada çalışır: IDE/terminal estetiği açık temada
-/// anlamını yitiriyor ve iki temayı birlikte iyi tutmak boşa bakım yükü
-/// olurdu. `MaterialApp.theme` olarak verilir, `darkTheme` ayrıca
-/// tanımlanmaz.
+/// Oyun tek bir görsel dünyaya bağlı kalıyor: açık, sıcak bir ofis.
+/// İki temayı birlikte iyi tutmak boşa bakım yükü olurdu ve karakter
+/// avatarları tek zemine göre ayarlandı. `MaterialApp.theme` olarak
+/// verilir.
 abstract final class AppTheme {
-  /// Koyu tema.
-  static ThemeData dark() {
+  /// Açık tema.
+  static ThemeData light() {
     final textTheme = AppTypography.textTheme();
 
     final colorScheme =
@@ -82,7 +82,7 @@ abstract final class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.good.withValues(alpha: 0.16),
+        indicatorColor: AppColors.good.withValues(alpha: 0.14),
         elevation: 0,
         height: 64,
         labelTextStyle: WidgetStatePropertyAll(textTheme.labelSmall),

@@ -1,0 +1,77 @@
+# Oyunun web surumunu GitHub Pages'e yayinlar.
+#
+# Amac: kurulum gerektirmeyen, herkese acik bir deneme linki.
+# https://orlgulendam.github.io/tech-debt-tycoon/
+#
+# Calismasi icin depo ayarlarindan bir kerelik: Settings -> Pages ->
+# "Build and deployment" -> Source: "GitHub Actions".
+name: Pages
+
+on:
+  push:
+    branches:
+      - main
+      # Henuz main'e birlesmeden de yayinlanabilsin.
+      - claude/sharp-maxwell-x4jkju
+    paths:
+      # Yalnizca oyunu etkileyen degisikliklerde yeniden yayinla;
+      # belge ve Android dosyalari web surumunu degistirmiyor.
+      - 'lib/**'
+      - 'assets/**'
+      - 'web/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/pages.yml'
+  # Elle de tetiklenebilsin.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Ayni anda tek yayin; siradaki beklesin, kosmakta olan iptal edilmesin.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Bagimliliklari kur
+        run: flutter pub get
+
+      # Bozuk bir surumu yayinlamaktansa yayinlamamak yeglenir.
+      - name: Analiz
+        run: flutter analyze
+
+      - name: Testler
+        run: flutter test
+
+      - name: Web surumunu derle
+        # base-href depo adi olmak zorunda: Pages projeyi alt dizinde
+        # yayinliyor.
+        run: flutter build web --release --base-href /${{ github.event.repository.name }}/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

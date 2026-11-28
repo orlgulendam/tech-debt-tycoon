@@ -79,14 +79,32 @@ Ekibin hâli. Bir ölüm koşulundan çok bir **verimlilik vergisi**:
 
 ## 4. Hedefler seni yönlendirir
 
-Ofis ekranında her zaman **tek bir hedef** görürsün. İlk birkaçı oyunun
-döngüsünü öğretir, sonrakiler kilometre taşına dönüşür:
+Ofis ekranında her zaman **tek bir hedef** görürsün ve o hedefi sana
+**bir ekip arkadaşın anlatır**. Kim anlattığı hedefin konusuna göre
+değişir: büyüme ve işe alım Mert'ten, refactoring ve teknik borç
+Zeynep'ten, kriz ve moral Elif'ten gelir.
 
-> **Ekibe ilk kişiyi al** — Tek başına 1.000.000$'a çıkamazsın.
+> 🧔 **Mert** · Vizyoner CEO
+> "Tek başına 1.000.000$'a çıkamazsın. Önce bir mühendis."
 
 Hedefin işaret ettiği aksiyon kartı yeşil çerçeveyle vurgulanır, yani
-nereye dokunacağını aramak zorunda kalmazsın. Tamamlanınca bir sonrakine
-geçilir ve **danışman hakkı kazanırsın** (en fazla 4 tane).
+nereye dokunacağını aramak zorunda kalmazsın.
+
+### Hedefi tamamlayınca ne oluyor
+
+Hedef tamamlandığında karşına kuru bir "tebrikler" çıkmaz; **ne olduğunu
+gösteren bir sahne** açılır:
+
+1. **Terminal paneli** — arka planda olan işin dökümü satır satır akar.
+   İlk feature'ını çıkardığında `git push`, CI boru hattı, geçen build,
+   düşük test kapsamı uyarısı ve production'a çıkış; bir refactoring
+   sprintinde taranan satırlar, bölünen dosyalar, eklenen testler.
+   Beklemek istemezsen panele dokunup atlarsın.
+2. **Karakterin yorumu** — hedefi sana veren kişi sonucu anlatır.
+3. **Sıradaki hedefin brifingi** — bir sonraki aşamayı kim verecekse o
+   kişi devralır, böylece boşlukta kalmazsın.
+
+Her tamamlanan hedef ayrıca **danışman hakkı kazandırır** (en fazla 4).
 
 Aynı anda tek hedef gösterilmesi bilinçli: liste hâlinde vermek
 yönlendirme olmaktan çıkıp yapılacaklar listesine dönüşürdü.

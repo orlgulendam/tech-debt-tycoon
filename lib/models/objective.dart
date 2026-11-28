@@ -44,6 +44,9 @@ class Objective {
     this.actionId,
     this.suggestedActionId,
     this.minWeek = 1,
+    this.speakerId = 'mert',
+    this.payoff = '',
+    this.terminalLines = const [],
   });
 
   /// Tekil kimlik (ör. `first_hire`).
@@ -72,6 +75,24 @@ class Objective {
 
   /// Bu görevin verilebileceği en erken hafta.
   final int minWeek;
+
+  /// Bu aşamada oyuncuyu yönlendiren karakterin kimliği.
+  ///
+  /// Hedef kuru bir etiket olarak değil, konusunu bilen birinin ağzından
+  /// veriliyor: refactoring'i Zeynep, krizi Elif, büyümeyi Mert anlatıyor.
+  final String speakerId;
+
+  /// Hedef tamamlanınca karakterin söylediği.
+  final String payoff;
+
+  /// Hedef tamamlanınca gösterilen terminal simülasyonu.
+  ///
+  /// Perde arkasında teknik olarak ne olduğunu gösteriyor: oyuncu bir
+  /// sayının değiştiğini değil, bir işin yapıldığını görsün.
+  ///
+  /// `$` ile başlayan satır komut, `✓`/`✗` sonuç, `→` ara adım olarak
+  /// renklendiriliyor.
+  final List<String> terminalLines;
 
   /// Görev verilen durumda tamamlandı mı?
   bool isCompletedBy(GameState state) => switch (kind) {

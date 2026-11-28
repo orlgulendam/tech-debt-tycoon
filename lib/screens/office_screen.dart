@@ -149,7 +149,11 @@ class OfficeScreen extends ConsumerWidget {
     await showSprintResultSheet(context, result);
     if (!context.mounted) return;
 
-    // Yeni bölüme girildiyse önce sahnesi oynasın: hikâye, krizden önce
+    // Tamamlanan hedefin sahnesi: ne olduğu, anlamı ve sıradaki adım.
+    await _showCompletedObjectives(context, ref);
+    if (!context.mounted) return;
+
+    // Yeni bölüme girildiyse sahnesi oynasın: hikâye, krizden önce
     // gelsin ki oyuncu nerede olduğunu bilerek karar versin.
     await _showChapterIfNew(context, ref);
     if (!context.mounted) return;
@@ -157,6 +161,28 @@ class OfficeScreen extends ConsumerWidget {
     final event = result.triggeredEvent;
     if (event != null) {
       await showEventSheet(context, event);
+    }
+  }
+
+  /// Bu sprint'te tamamlanan hedeflerin sahnelerini oynatır.
+  ///
+  /// Bir sprint birden fazla hedef bitirebiliyor (ör. işe alım hem
+  /// kadroyu hem geliri büyütür); hepsi sırayla gösteriliyor.
+  Future<void> _showCompletedObjectives(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final controller = ref.read(gameControllerProvider.notifier);
+    final completed = controller.justCompletedObjectives;
+    if (completed.isEmpty) return;
+
+    for (final objective in completed) {
+      if (!context.mounted) return;
+      await showObjectiveSheet(
+        context,
+        objective,
+        next: controller.currentObjective,
+      );
     }
   }
 

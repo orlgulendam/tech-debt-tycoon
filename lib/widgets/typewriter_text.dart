@@ -93,10 +93,14 @@ class _TypewriterTextState extends State<TypewriterText> {
   Widget build(BuildContext context) {
     final style = widget.style ?? Theme.of(context).textTheme.bodyMedium;
 
+    // Yazma bittiğinde tek bir düz metin kalıyor. Tam metnin görünmez
+    // kopyası yalnızca yazarken gerekli (kutu büyüyüp altındakileri
+    // zıplatmasın diye); bittikten sonra da durması metni ekranda iki
+    // kez var ediyordu.
+    if (!_typing) return Text(widget.text, style: style);
+
     return GestureDetector(
-      onTap: _typing ? _skip : null,
-      // Metin kutusu yazarken büyüyüp küçülmesin diye tam metin görünmez
-      // biçimde arkada duruyor; yükseklik baştan sabit kalıyor.
+      onTap: _skip,
       child: Stack(
         children: [
           Opacity(opacity: 0, child: Text(widget.text, style: style)),
@@ -104,7 +108,7 @@ class _TypewriterTextState extends State<TypewriterText> {
             TextSpan(
               text: widget.text.substring(0, _visible),
               children: [
-                if (_typing && widget.showCursor)
+                if (widget.showCursor)
                   TextSpan(
                     text: '▊',
                     style: style?.copyWith(color: AppColors.good),

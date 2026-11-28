@@ -91,6 +91,19 @@ class TeamScreen extends ConsumerWidget {
     if (!result.isGameOver) {
       await showSprintResultSheet(context, result);
       if (!context.mounted) return;
+
+      // İşe alım çoğu zaman bir hedefi bitiriyor; sahnesi burada da
+      // oynasın, ofisten yapılmışçasına.
+      final controller = ref.read(gameControllerProvider.notifier);
+      for (final objective in controller.justCompletedObjectives) {
+        if (!context.mounted) return;
+        await showObjectiveSheet(
+          context,
+          objective,
+          next: controller.currentObjective,
+        );
+      }
+      if (!context.mounted) return;
     }
 
     final event = result.triggeredEvent;

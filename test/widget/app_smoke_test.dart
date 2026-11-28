@@ -76,6 +76,20 @@ void main() {
     matching: find.text(strings[key]),
   );
 
+  /// Açık hedef sahnelerini kapatır.
+  ///
+  /// Bir sprint birden fazla hedef bitirebildiği için üst üste birkaç
+  /// panel açılabiliyor; hepsini kapatana kadar devam eder.
+  Future<void> dismissObjectiveScenes(WidgetTester tester) async {
+    var guard = 0;
+    while (find.byType(ObjectiveSheet).evaluate().isNotEmpty && guard++ < 6) {
+      await tester.tap(
+        find.text(strings[StringKey.chapterContinueButton]).last,
+      );
+      await tester.pumpAndSettle();
+    }
+  }
+
   /// Onboarding'i tamamlanmış sayan depolama (oyuna doğrudan girsin).
   ///
   /// Bölüm sahneleri de görülmüş sayılıyor: açılışta araya girip
@@ -450,6 +464,7 @@ void main() {
       expect(find.textContaining('kapandı'), findsOneWidget);
       await tester.tap(find.text(strings[StringKey.eventContinueButton]));
       await tester.pumpAndSettle();
+      await dismissObjectiveScenes(tester);
 
       // Tek bir olay sheet'i açık olmalı.
       expect(find.byType(EventSheet), findsOneWidget);
@@ -664,6 +679,12 @@ void main() {
       await tester.tap(find.text(strings[StringKey.sprintResultContinue]));
       await tester.pumpAndSettle();
 
+      // Hedef tamamlanınca sahnesi oynuyor: terminal dökümü + karakterin
+      // tepkisi + sıradaki hedefin brifingi.
+      expect(find.byType(ObjectiveSheet), findsOneWidget);
+      expect(find.byType(TerminalPanel), findsOneWidget);
+      await dismissObjectiveScenes(tester);
+
       expect(
         storage.loadGameState()!.completedObjectiveIds,
         contains('first_hire'),
@@ -754,6 +775,7 @@ void main() {
       // Önce hafta özeti kapanır.
       await tester.tap(find.text(strings[StringKey.sprintResultContinue]));
       await tester.pumpAndSettle();
+      await dismissObjectiveScenes(tester);
 
       expect(find.byType(ChapterSheet), findsOneWidget);
       expect(find.text(kChapters[1].name), findsOneWidget);

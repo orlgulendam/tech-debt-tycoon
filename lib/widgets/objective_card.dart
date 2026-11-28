@@ -5,6 +5,7 @@ import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
 import '../theme/theme.dart';
+import 'character_bubble.dart';
 
 /// Oyuncuya "şimdi ne yapmalısın" diyen kart.
 ///
@@ -26,6 +27,14 @@ class ObjectiveCard extends ConsumerWidget {
 
   /// İlerlemeyi hesaplamak için o anki durum.
   final GameState state;
+
+  /// Bu aşamada yönlendiren karakter.
+  Character? _speaker(WidgetRef ref) {
+    for (final character in ref.read(contentProvider).characters) {
+      if (character.id == objective.speakerId) return character;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,8 +68,17 @@ class ObjectiveCard extends ConsumerWidget {
             ),
             const SizedBox(height: AppDimens.gapSm),
             Text(objective.title, style: textTheme.titleSmall),
-            const SizedBox(height: AppDimens.gapXs),
-            Text(objective.hint, style: textTheme.bodySmall),
+            const SizedBox(height: AppDimens.gapSm),
+            // Yönlendirmeyi konusunu bilen karakter veriyor: refactoring'i
+            // Zeynep, krizi Elif, büyümeyi Mert. Kuru bir açıklama
+            // satırından çok daha iyi okunuyor.
+            CharacterBubble(
+              character: _speaker(ref),
+              line: objective.hint,
+              accentColor: AppColors.forCharacter(objective.speakerId),
+              dense: true,
+              animate: false,
+            ),
             const SizedBox(height: AppDimens.gapMd),
             // İlerleme çubuğu: hedefe ne kadar kaldığı görünsün.
             ClipRRect(

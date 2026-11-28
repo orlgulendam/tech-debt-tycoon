@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <!-- Flutter derleme sirasinda `--base-href` degerini buraya yaziyor.
+       GitHub Pages alt dizinde yayinlandigi icin sart. -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="description" content="Bir yazilim girisiminin CTO'susun. Her hafta bir karar, her kararin bir bedeli.">
+  <meta name="theme-color" content="#F5F3EF">
+
+  <!-- Telefonda ana ekrana eklenince uygulama gibi acilsin. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Tech Debt Tycoon">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Link paylasilinca onizleme kartinda duzgun gorunsun. -->
+  <meta property="og:title" content="Tech Debt Tycoon">
+  <meta property="og:description" content="Bir yazilim girisiminin CTO'susun. Her hafta bir karar, her kararin bir bedeli.">
+  <meta property="og:image" content="icons/Icon-512.png">
+  <meta property="og:type" content="website">
+
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <title>Tech Debt Tycoon</title>
+
+  <style>
+    /* Oyun dikey telefon icin tasarlandi. Genis ekranda ortada telefon
+       boyutunda bir cerceve icinde duruyor ki arayuz gerilmesin. */
+    :root { color-scheme: light; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #E9E6E0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow: hidden;
+      /* Mobilde cift dokunusla yakinlastirmayi ve asiri kaydirmayi engelle. */
+      touch-action: manipulation;
+      overscroll-behavior: none;
+    }
+
+    #frame {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #phone {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 420px;
+      max-height: 920px;
+      background: #F5F3EF;
+      overflow: hidden;
+    }
+
+    /* Cerceve yalnizca masaustunde; telefonda tam ekran kalsin. */
+    @media (min-width: 500px) and (min-height: 700px) {
+      #phone {
+        border-radius: 28px;
+        border: 1px solid #DCD6CB;
+        box-shadow: 0 24px 80px rgba(40, 36, 30, .18);
+      }
+    }
+
+    #loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      color: #5A6675;
+      font-size: 13px;
+      letter-spacing: .5px;
+    }
+
+    #loading b {
+      color: #12A65B;
+      font-size: 15px;
+      letter-spacing: 1px;
+    }
+
+    .bar {
+      width: 160px;
+      height: 3px;
+      background: #DCD6CB;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bar i {
+      display: block;
+      height: 100%;
+      width: 40%;
+      background: #12A65B;
+      animation: slide 1.1s ease-in-out infinite;
+    }
+
+    @keyframes slide {
+      0%   { transform: translateX(-100%); }
+      100% { transform: translateX(350%); }
+    }
+
+    /* Hareketi azalt tercihi aciksa yukleme cubugu da durur. */
+    @media (prefers-reduced-motion: reduce) {
+      .bar i { animation: none; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="frame">
+    <div id="phone">
+      <div id="loading">
+        <b>TECH DEBT TYCOON</b>
+        <div class="bar"><i></i></div>
+        <span>yukleniyor...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Yukleyici web/flutter_bootstrap.js icinde; motoru #phone'un
+       icine yerlestiriyor. -->
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

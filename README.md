@@ -1,5 +1,7 @@
 # Tech Debt Tycoon
 
+🎮 **Kurulum yapmadan dene:** https://orlgulendam.github.io/tech-debt-tycoon/
+
 Bir yazılım girişiminin CTO'su olma simülasyonu. Haftalık (sprint) kararlar
 alırsın: hızlı feature mi çıkarırsın, yoksa teknik borcu mu ödersin? Şirket
 değerlemesini **1.000.000$**'a çıkarırsan Unicorn olursun.

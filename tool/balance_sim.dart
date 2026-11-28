@@ -33,6 +33,8 @@ void main(List<String> args) {
     'Dengeli (3 feature : 1 refactor)': _balanced,
     'İpucunu dinle': _followHint,
     'Rastgele': _random,
+    'Hic kirmizi yok (temiz kod)': _neverRed,
+    'Kirmizisiz + borc panigi': _neverRedPanic,
   };
 
   print('Oyun başına $games simülasyon\n');
@@ -151,6 +153,18 @@ GameAction _followHint(GameState state, Random random) {
   final id = hint.suggestedActionId;
   if (id == null) return kShipFeatureAction;
   return actionById(id) ?? kShipFeatureAction;
+}
+
+/// Oyuncu testinden gelen elestiri: kart uzerinde kirmizi (olumsuz)
+/// etkisi olmayan aksiyona basip gecmek. Temiz kod kartinin hicbir
+/// olumsuz etkisi yok, dolayisiyla "dusunmeden oynanabilir" mi?
+GameAction _neverRed(GameState state, Random random) => kCleanCodeAction;
+
+/// Ayni oyuncu, ama borc kritige girince refactor'a kaciyor.
+/// Refactor kartinda da kirmizi yok.
+GameAction _neverRedPanic(GameState state, Random random) {
+  if (state.techDebt >= 55) return kRefactorAction;
+  return kCleanCodeAction;
 }
 
 GameAction _random(GameState state, Random random) =>

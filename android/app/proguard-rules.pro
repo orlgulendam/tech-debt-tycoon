@@ -10,3 +10,10 @@
 # Hata ayiklama yiginlarinin okunabilir kalmasi icin satir numaralarini koru.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# Flutter motoru, Play Store uzerinden "deferred component" indirmeyi
+# destekleyen siniflara referans veriyor. Bu oyun tek parca ve
+# tamamen cevrimdisi, dolayisiyla com.google.android.play:core
+# bagimliligi projede yok. R8 bu eksik siniflari hata sayip
+# derlemeyi durduruyordu; uyarilari susturuyoruz.
+-dontwarn com.google.android.play.core.**

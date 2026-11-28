@@ -460,7 +460,92 @@ void main() {
 
     test('ilk haftada en az bir olay çıkabilir', () {
       expect(eventCardsAvailableAt(1), isNotEmpty);
-      expect(eventCardsAvailableAt(99).length, kEventCards.length);
+    });
+
+    test('rastgele havuz takip kartlarını içermez', () {
+      // Takip kartları yalnızca bir önceki seçimin sonucu olarak çıkar;
+      // bağlamsız biçimde karşına gelmemeliler.
+      final pool = eventCardsAvailableAt(99);
+      expect(pool.every((card) => !card.isFollowUp), isTrue);
+      expect(pool.length, kEventCards.where((card) => !card.isFollowUp).length);
+    });
+
+    test('planlanan her olay gerçekten tanımlı', () {
+      for (final card in kEventCards) {
+        for (final choice in card.choices) {
+          final id = choice.schedulesEventId;
+          if (id == null) continue;
+          final target = eventCardById(id);
+          expect(
+            target,
+            isNotNull,
+            reason: '${card.id}/${choice.id} tanımsız "$id" olayını planlıyor',
+          );
+          expect(
+            target!.isFollowUp,
+            isTrue,
+            reason: '$id planlanıyor ama takip kartı olarak işaretli değil',
+          );
+          expect(choice.scheduleDelayWeeks, greaterThan(0));
+        }
+      }
+    });
+
+    test('her takip kartına en az bir seçimden ulaşılabiliyor', () {
+      final scheduled = <String>{
+        for (final card in kEventCards)
+          for (final choice in card.choices)
+            if (choice.schedulesEventId != null) choice.schedulesEventId!,
+      };
+      for (final card in kEventCards.where((c) => c.isFollowUp)) {
+        expect(
+          scheduled,
+          contains(card.id),
+          reason: '${card.id} hiçbir seçim tarafından planlanmıyor',
+        );
+      }
+    });
+  });
+
+  group('Bölümler', () {
+    test('dört bölüm tanımlı ve eşikler artan sırada', () {
+      expect(kChapters, hasLength(4));
+      for (var i = 1; i < kChapters.length; i++) {
+        expect(
+          kChapters[i].minValuation,
+          greaterThan(kChapters[i - 1].minValuation),
+        );
+        expect(kChapters[i].index, kChapters[i - 1].index + 1);
+      }
+      expect(kChapters.first.minValuation, 0);
+    });
+
+    test('her bölümün metinleri dolu ve konuşmacısı tanımlı', () {
+      for (final chapter in kChapters) {
+        expect(chapter.name.trim(), isNotEmpty, reason: chapter.id);
+        expect(chapter.tagline.trim(), isNotEmpty, reason: chapter.id);
+        expect(chapter.introLine.length, greaterThan(40), reason: chapter.id);
+        expect(
+          characterById(chapter.introSpeakerId),
+          isNotNull,
+          reason: '${chapter.id}: tanınmayan konuşmacı',
+        );
+      }
+    });
+
+    test('değerlemeye göre doğru bölüm seçilir', () {
+      expect(chapterForValuation(0).id, 'garage');
+      expect(chapterForValuation(50000).id, 'garage');
+      expect(chapterForValuation(150000).id, 'seed');
+      expect(chapterForValuation(399999).id, 'seed');
+      expect(chapterForValuation(400000).id, 'growth');
+      expect(chapterForValuation(700000).id, 'scale');
+      expect(chapterForValuation(1000000).id, 'scale');
+    });
+
+    test('son bölüm kazanma eşiğinden önce başlar', () {
+      // Oyuncu son bölümü hiç görmeden kazanmamalı.
+      expect(kChapters.last.minValuation, lessThan(GameState.winValuation));
     });
 
     test('choiceById çalışır', () {

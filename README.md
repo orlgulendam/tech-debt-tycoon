@@ -189,4 +189,4 @@ Bütün ayar düğmeleri tek dosyada: `lib/data/game_balance.dart`.
 | İşe alım seçeneği | 4 (Junior, Mid, Senior, DevOps) |
 | Olay kartı | 14 (41 seçenek) |
 | Sözlük terimi | 17 |
-| Metin anahtarı | 180 |
+| Metin anahtarı | 187 |

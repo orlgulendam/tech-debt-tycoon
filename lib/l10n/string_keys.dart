@@ -201,6 +201,11 @@ enum StringKey {
   commonSettings,
   commonLanguage,
 
+  // --- Bölümler (hikâye) ---
+  chapterLabel,
+  chapterNewTitle,
+  chapterContinueButton,
+
   // --- CTO profili (karakter özelleştirme) ---
   ctoSetupTitle,
   ctoSetupSubtitle,

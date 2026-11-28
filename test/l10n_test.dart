@@ -64,6 +64,7 @@ void main() {
         'value',
         'valuation',
         'crises',
+        'index',
       };
       final pattern = RegExp(r'\{(\w+)\}');
       for (final key in StringKey.values) {

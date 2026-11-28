@@ -5,6 +5,7 @@
 library;
 
 export 'career_stats.dart';
+export 'chapter.dart';
 export 'character.dart';
 export 'cto_profile.dart';
 export 'employee.dart';

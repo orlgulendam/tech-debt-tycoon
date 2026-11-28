@@ -243,6 +243,11 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.commonSettings: 'Ayarlar',
   StringKey.commonLanguage: 'Dil',
 
+  // --- Bölümler ---
+  StringKey.chapterLabel: '{index}. Bölüm',
+  StringKey.chapterNewTitle: 'Yeni bölüm',
+  StringKey.chapterContinueButton: 'Devam et',
+
   // --- CTO profili ---
   StringKey.ctoSetupTitle: 'Önce seni tanıyalım',
   StringKey.ctoSetupSubtitle:

@@ -175,6 +175,7 @@ const List<EventCard> kEventCards = [
             'Site 3 saat çöktü. Influencer bu kez "çalışmıyor" diye paylaştı. '
             'Hayatta en pahalı şey, kaçırılmış fırsat.',
         outcomeSpeakerId: 'mert',
+        setsFlag: 'missed_viral',
       ),
     ],
   ),
@@ -314,6 +315,10 @@ const List<EventCard> kEventCards = [
             'öğretti. Can bunu bir daha asla yapmayacak. Muhtemelen.',
         outcomeSpeakerId: 'zeynep',
         resolvesCrisis: true,
+        // Yetkiler aynı kaldı: "muhtemelen" birkaç hafta sonra sınanıyor.
+        setsFlag: 'can_unrestricted',
+        schedulesEventId: 'event_can_again',
+        scheduleDelayWeeks: 5,
       ),
       EventChoice(
         id: 'rewrite_lost_work',
@@ -491,6 +496,9 @@ const List<EventCard> kEventCards = [
             'Zam kabul edildi. Zeynep kaldı ama sorun para değildi; üç hafta '
             'sonra aynı konuşmayı tekrar yapacaksınız.',
         outcomeSpeakerId: 'zeynep',
+        setsFlag: 'zeynep_bought_time',
+        schedulesEventId: 'event_zeynep_leaves',
+        scheduleDelayWeeks: 3,
       ),
       EventChoice(
         id: 'let_go',
@@ -547,19 +555,21 @@ const List<EventCard> kEventCards = [
             'Bildirilen açık kapandı. Aynı hatanın diğer dört uç noktadaki '
             'hâli duruyor; onları henüz kimse bildirmedi.',
         outcomeSpeakerId: 'zeynep',
+        setsFlag: 'patched_only',
+        schedulesEventId: 'event_security_disclosure',
+        scheduleDelayWeeks: 6,
       ),
       EventChoice(
         id: 'ignore_report',
         label: 'Görmezden gel, 90 gün çok uzun',
-        effect: GameEffect(
-          valuationDelta: -35000,
-          techDebtDelta: 15,
-          moraleDelta: -15,
-        ),
+        effect: GameEffect(techDebtDelta: 8, moraleDelta: -6),
         outcomeText:
-            '91. günde açık yayınlandı. Basın yazdı, iki kurumsal müşteri '
-            'sözleşmeyi askıya aldı. Elif hiçbir şey söylemedi, bu daha kötü.',
+            'Maili arşivledin. Şimdilik hiçbir şey olmadı. Elif hiçbir şey '
+            'söylemedi — bu daha kötü.',
         outcomeSpeakerId: 'elif',
+        setsFlag: 'ignored_security',
+        schedulesEventId: 'event_security_disclosure',
+        scheduleDelayWeeks: 4,
       ),
     ],
   ),
@@ -770,6 +780,154 @@ const List<EventCard> kEventCards = [
       ),
     ],
   ),
+
+  // --- Takip kartları ------------------------------------------------
+  // Bunlar rastgele havuza girmez (`isFollowUp: true`). Yalnızca daha
+  // önceki bir seçimin planladığı hafta geldiğinde çıkarlar. Oyunun
+  // "seçimin geri döner" tarafı burada.
+
+  // 15 ------------------------------------------------------------------
+  EventCard(
+    id: 'event_security_disclosure',
+    title: 'O Mail Geri Döndü',
+    narration:
+        'Elif telefonu uzatıyor: "Araştırmacı beklemekten sıkılmış. Açığı '
+        'yayınladı. Şu an Hacker News\'in ilk sayfasındayız — ama istediğimiz '
+        'şekilde değil."',
+    speakerId: 'elif',
+    severity: EventSeverity.critical,
+    isFollowUp: true,
+    choices: [
+      EventChoice(
+        id: 'own_it',
+        label: 'Açık konuş: hatayı kabul et, yol haritası yayınla',
+        effect: GameEffect(
+          budgetDelta: -4200,
+          valuationDelta: -18000,
+          techDebtDelta: -10,
+          moraleDelta: 5,
+        ),
+        outcomeText:
+            'Blog yazısını Elif yazdı, savunmaya geçmedi. Kullanıcıların '
+            'yarısı "en azından dürüstler" dedi. Zarar yarıya indi.',
+        outcomeSpeakerId: 'elif',
+        resolvesCrisis: true,
+      ),
+      EventChoice(
+        id: 'damage_control',
+        label: 'Sessizce yamala, kimse sormasın',
+        effect: GameEffect(
+          budgetDelta: -1500,
+          valuationDelta: -42000,
+          techDebtDelta: 10,
+          moraleDelta: -12,
+        ),
+        outcomeText:
+            'Yama çıktı, açıklama çıkmadı. İki kurumsal müşteri sözleşmeyi '
+            'askıya aldı. Mert bir hafta boyunca telefonla uğraştı.',
+        outcomeSpeakerId: 'mert',
+      ),
+    ],
+  ),
+
+  // 16 ------------------------------------------------------------------
+  EventCard(
+    id: 'event_can_again',
+    title: 'Can, Yine',
+    narration:
+        'Can bu sefer hiç konuşmuyor, sadece ekranı çeviriyor. Migration '
+        'scripti production\'da yarıda kalmış. "Geçen sefer öğrenmiştim ama '
+        'bu farklı bir komuttu."',
+    speakerId: 'can',
+    severity: EventSeverity.critical,
+    isFollowUp: true,
+    choices: [
+      EventChoice(
+        id: 'fix_and_restrict',
+        label: 'Düzelt ve artık yetkileri gerçekten kıs',
+        effect: GameEffect(
+          budgetDelta: -1800,
+          techDebtDelta: -6,
+          moraleDelta: 2,
+        ),
+        outcomeText:
+            'İki saatte toparlandı. Can artık production\'a yazamıyor ve '
+            'ilk kez rahatlamış görünüyor: "Aslında böylesi daha iyi."',
+        outcomeSpeakerId: 'elif',
+        resolvesCrisis: true,
+      ),
+      EventChoice(
+        id: 'fix_and_trust',
+        label: 'Düzelt, bir şans daha ver',
+        effect: GameEffect(
+          budgetDelta: -1800,
+          techDebtDelta: 12,
+          moraleDelta: -5,
+        ),
+        outcomeText:
+            'Düzeldi. Zeynep hiçbir şey söylemedi ama o akşam erken çıktı. '
+            'Ekipte artık kimse Can\'a iş vermek istemiyor.',
+        outcomeSpeakerId: 'zeynep',
+      ),
+      EventChoice(
+        id: 'let_can_go',
+        label: 'Stajı sonlandır',
+        effect: GameEffect(
+          revenueDelta: -300,
+          techDebtDelta: -4,
+          moraleDelta: -10,
+        ),
+        outcomeText:
+            'Can eşyalarını topladı. Kimse bunun adil olduğunu düşünmüyor; '
+            'sorun Can değil, ona verdiğin yetkiydi.',
+        outcomeSpeakerId: 'elif',
+      ),
+    ],
+  ),
+
+  // 17 ------------------------------------------------------------------
+  EventCard(
+    id: 'event_zeynep_leaves',
+    title: 'İstifa',
+    narration:
+        'Zeynep ayakta, elinde dizüstü: "Zam için teşekkürler ama sorun o '
+        'değildi. Üç haftadır aynı yangınları söndürüyorum. Bir yerde '
+        'durmam lazım."',
+    speakerId: 'zeynep',
+    severity: EventSeverity.critical,
+    isFollowUp: true,
+    choices: [
+      EventChoice(
+        id: 'last_offer',
+        label: 'Bir sprint tamamen ona bırak',
+        effect: GameEffect(
+          revenueDelta: -400,
+          techDebtDelta: -22,
+          moraleDelta: 14,
+        ),
+        outcomeText:
+            'Zeynep kaldı. Bir hafta boyunca kimse ondan feature istemedi ve '
+            'o hafta sonunda kod tabanı tanınmaz hâldeydi — iyi anlamda.',
+        outcomeSpeakerId: 'zeynep',
+        resolvesCrisis: true,
+      ),
+      EventChoice(
+        id: 'accept_resignation',
+        label: 'Kabul et, yolun açık olsun',
+        effect: GameEffect(
+          revenueDelta: -900,
+          valuationDelta: -25000,
+          techDebtDelta: 14,
+          moraleDelta: -16,
+        ),
+        outcomeText:
+            'Zeynep gitti. Devir teslim dokümanı yazdı, kimse okumadı. '
+            'Üç hafta sonra o dokümanı arayacaksınız.',
+        outcomeSpeakerId: 'elif',
+        setsFlag: 'zeynep_left',
+      ),
+    ],
+  ),
 ];
 
 /// Kimlikten olay kartı bulur; bulunamazsa `null` döner.
@@ -780,6 +938,10 @@ EventCard? eventCardById(String id) {
   return null;
 }
 
-/// Verilen haftada çıkabilecek olay kartları.
-List<EventCard> eventCardsAvailableAt(int week) =>
-    kEventCards.where((card) => card.minWeek <= week).toList();
+/// Verilen haftada rastgele çıkabilecek olay kartları.
+///
+/// Takip kartları ([EventCard.isFollowUp]) havuza girmez: onlar yalnızca
+/// bir önceki seçimin planladığı hafta geldiğinde çıkar.
+List<EventCard> eventCardsAvailableAt(int week) => kEventCards
+    .where((card) => !card.isFollowUp && card.minWeek <= week)
+    .toList();

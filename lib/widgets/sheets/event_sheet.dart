@@ -191,6 +191,11 @@ class _ChoiceButton extends StatelessWidget {
 
 /// Olay kartı sheet'ini açar.
 ///
+/// **Tek sahip kuralı:** bu sheet'i yalnızca olayı tetikleyen akış
+/// (ofis aksiyonu, işe alım) ve açılışta kabuk açar. Önceden kabuktaki
+/// durum dinleyicisi de açıyordu; biri kapanınca altından diğeri çıkıyor
+/// ve oyuncuya aynı kart ikinci kez soruluyordu.
+///
 /// Kapatılabilir. Önceden kapatılamıyordu — "oyuncu karar vermek zorunda"
 /// diye — ama bu iki şeyi birden bozuyordu: oyuncu kararını vermeden
 /// sözlüğe bakamıyordu (oysa sözlük tam da bunun için var) ve geri

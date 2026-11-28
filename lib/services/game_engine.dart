@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../data/actions.dart';
+import '../data/chapters.dart';
 import '../data/events.dart';
 import '../data/game_balance.dart';
 import '../models/models.dart';
@@ -253,11 +254,37 @@ abstract final class GameEngine {
     );
   }
 
+  /// Durumun içinde bulunduğu hikâye bölümü.
+  static Chapter chapterOf(GameState state) =>
+      chapterForValuation(state.valuation);
+
+  /// Açılış sahnesi henüz gösterilmemiş bir bölüme girildiyse o bölüm.
+  ///
+  /// `null` ise gösterilecek yeni sahne yok.
+  static Chapter? unseenChapter(GameState state) {
+    final chapter = chapterOf(state);
+    return state.seenChapterIds.contains(chapter.id) ? null : chapter;
+  }
+
+  /// Bölüm sahnesini görülmüş olarak işaretler.
+  static GameState markChapterSeen(GameState state, Chapter chapter) {
+    if (state.seenChapterIds.contains(chapter.id)) return state;
+    return state.copyWith(
+      seenChapterIds: [...state.seenChapterIds, chapter.id],
+    );
+  }
+
   /// Bu hafta olay kartı çıkacak mı, çıkacaksa hangisi?
   ///
   /// Önce görülmemiş kartlar arasından seçer; havuz tükenmişse baştan
   /// başlar. İlk [GameBalance.eventGraceWeeks] hafta sakin geçer.
   static EventCard? rollEvent(GameState state, Random random) {
+    // Planlanmış takip olayları rastgele çekilişin önüne geçer ve
+    // bağışıklık penceresine takılmaz: oyuncunun kendi seçiminin sonucu,
+    // şansa bırakılacak bir şey değil.
+    final due = dueScheduledEvent(state);
+    if (due != null) return due;
+
     if (state.week <= GameBalance.eventGraceWeeks) return null;
 
     final chance = eventChance(state.techDebt);
@@ -272,6 +299,25 @@ abstract final class GameEngine {
     final pool = unseen.isNotEmpty ? unseen : available;
 
     return pool[random.nextInt(pool.length)];
+  }
+
+  /// Zamanı gelmiş planlanmış olay (varsa).
+  ///
+  /// Birden fazla varsa en erken planlanan önce gelir; aynı hafta iki
+  /// sonucun üst üste binmesi anlatıyı karıştırırdı.
+  static EventCard? dueScheduledEvent(GameState state) {
+    String? bestId;
+    var bestWeek = 1 << 30;
+
+    for (final entry in state.scheduledEvents.entries) {
+      if (entry.value > state.week) continue;
+      if (entry.value < bestWeek) {
+        bestWeek = entry.value;
+        bestId = entry.key;
+      }
+    }
+
+    return bestId == null ? null : eventCardById(bestId);
   }
 
   /// Verilen teknik borç seviyesinde olay kartı çıkma olasılığı (0.0 - 1.0).
@@ -304,6 +350,18 @@ abstract final class GameEngine {
     }
 
     var next = applyEffect(state, choice.effect);
+
+    // Bu kart planlanmış bir takipse artık beklemiyor.
+    final scheduled = Map<String, int>.from(state.scheduledEvents)
+      ..remove(card.id);
+
+    // Seçim yeni bir takip planlıyorsa sıraya gir.
+    final schedulesId = choice.schedulesEventId;
+    if (schedulesId != null) {
+      scheduled[schedulesId] = state.week + choice.scheduleDelayWeeks;
+    }
+
+    final flag = choice.setsFlag;
     next = next.copyWith(
       clearPendingEvent: true,
       seenEventIds: state.seenEventIds.contains(card.id)
@@ -312,6 +370,10 @@ abstract final class GameEngine {
       resolvedCrises: choice.resolvesCrisis
           ? state.resolvedCrises + 1
           : state.resolvedCrises,
+      scheduledEvents: scheduled,
+      storyFlags: flag == null || state.hasFlag(flag)
+          ? state.storyFlags
+          : [...state.storyFlags, flag],
     );
     next = evaluateOutcome(next);
 

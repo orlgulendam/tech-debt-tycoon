@@ -119,7 +119,29 @@ gösterir.
 
 ---
 
-## 6. Olay kartları
+## 6. Bölümler ve sonuçlar
+
+Oyun dört bölüme ayrılıyor; bölüm değerlemene göre ilerliyor ve her
+birinde bir karakter sahneyi açıyor:
+
+| Bölüm | Eşik | Ton |
+| --- | --- | --- |
+| **1. Garaj** | 0$ | Bir oda, bir fikir |
+| **2. Tohum** | 150.000$ | Para geldi, izleyen var |
+| **3. Büyüme** | 400.000$ | Kullanıcılar geldi, sistem zorlanıyor |
+| **4. Ölçeklenme** | 700.000$ | Unicorn mesafede, her hata pahalı |
+
+Bölümler mekaniği değiştirmiyor, tonu değiştiriyor. Hangi bölümde
+olduğun ofis ekranının üstünde yazılı.
+
+**Seçimlerin geri döner.** Bazı kararlar anında bedel ödetmiyor ama
+haftalar sonra kapıyı çalıyor. Güvenlik açığını görmezden gelirsen dört
+hafta sonra ifşa edilir; Zeynep'in istifa sinyaline zamla karşılık
+verirsen üç hafta sonra gerçekten gider; Can'ın yetkilerini kısmazsan
+ikinci kazayı yapar. Bu takip olayları rastgele çıkmaz — **senin
+seçiminin sonucudur.**
+
+## 7. Olay kartları
 
 Hafta kapandığında bir olay çıkabilir (ilk hafta hariç). Teknik borcun
 yüksekse olay çıkma ihtimali artar — borçlu kod daha çok sürpriz üretir.
@@ -137,7 +159,7 @@ ertelersen daha az kazanır, krizi çözmüş olursun.
 
 ---
 
-## 7. Danışman (ipucu sistemi)
+## 8. Danışman (ipucu sistemi)
 
 Ofis ekranındaki **Danışman** satırına dokunursan o anki durumunun en
 kritik sorununu ve ne yapman gerektiğini söyler.
@@ -153,7 +175,7 @@ Danışman tek bir şey söyler, liste vermez: en acil olan ne ise onu.
 
 ---
 
-## 8. Ekranlar
+## 9. Ekranlar
 
 ### 🖥 Ofis
 Ana ekran. Metrikler, duruma göre konuşan karakterler, danışman ve
@@ -175,7 +197,7 @@ sonundaki CTO notu.
 
 ---
 
-## 9. Karakterler
+## 10. Karakterler
 
 | | |
 | --- | --- |
@@ -189,7 +211,7 @@ Elif, bütçe kritikse Mert.
 
 ---
 
-## 10. Kazanmak için strateji
+## 11. Kazanmak için strateji
 
 1. **Erken işe al.** Tek başına 1.000.000$'a çıkamazsın. Bütçen uygunsa
    ilk haftalarda birini al; gelir katkısı erken başlasın.
@@ -208,7 +230,7 @@ Elif, bütçe kritikse Mert.
 
 ---
 
-## 11. Oyun sonu
+## 12. Oyun sonu
 
 Oyun bittiğinde bir **CTO Karnesi** çıkar: kaç hafta dayandığın, final
 değerlemen, çözdüğün kriz sayısı ve son teknik borç/moral durumun.
@@ -219,7 +241,7 @@ bıraktığın oyun kaydedilmez — yarıda bırakılan oyun bir sonuç değildi
 
 ---
 
-## 12. Sık sorulanlar
+## 13. Sık sorulanlar
 
 **İnternet gerekiyor mu?**
 Hayır. Oyun tamamen çevrimdışı çalışır. Reklamlar bile sahtedir.

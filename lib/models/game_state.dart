@@ -46,6 +46,9 @@ class GameState {
     this.team = const [],
     this.pendingEventId,
     this.seenEventIds = const [],
+    this.storyFlags = const [],
+    this.scheduledEvents = const {},
+    this.seenChapterIds = const [],
   });
 
   // --- Oyun dengesi sabitleri -------------------------------------------
@@ -84,14 +87,27 @@ class GameState {
   /// Bütçenin "düşük" sayıldığı eşik ($).
   static const int lowBudgetThreshold = 5000;
 
+  /// İki haritayı karşılaştırır.
+  static bool _mapEquals(Map<String, int> a, Map<String, int> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
   /// Kayıt şeması sürümü.
   ///
   /// Sürüm geçmişi:
   /// * 1 — ilk şema (Aşama 1).
-  /// * 2 — `pendingEventId` ve `seenEventIds` eklendi (Aşama 2). Ekleme
-  ///   geriye dönük uyumlu: alanlar eksikken [fromJson] güvenli
-  ///   varsayılanlara düştüğü için v1 kayıtları göç gerektirmeden okunur.
-  static const int schemaVersion = 2;
+  /// * 2 — `pendingEventId` ve `seenEventIds` eklendi (Aşama 2).
+  /// * 3 — hikâye katmanı: `storyFlags`, `scheduledEvents`,
+  ///   `seenChapterIds`.
+  ///
+  /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
+  /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
+  /// okunur.
+  static const int schemaVersion = 3;
 
   // --- Durum alanları ----------------------------------------------------
 
@@ -142,6 +158,24 @@ class GameState {
   /// Motor önce görülmemiş kartları seçer; havuz tükenirse baştan başlar.
   final List<String> seenEventIds;
 
+  /// Oyuncunun seçimlerinden kalan hikâye işaretleri.
+  ///
+  /// Bir olay seçeneği işaret bırakabilir (ör. güvenlik açığını görmezden
+  /// gelmek) ve sonraki olaylar bunu okuyabilir. Seçimlerin sayıdan ibaret
+  /// kalmamasını, haftalar sonra geri dönmesini sağlayan mekanizma bu.
+  final List<String> storyFlags;
+
+  /// İleri bir haftaya planlanmış olaylar: olay kimliği → hangi hafta.
+  ///
+  /// Bir seçimin gecikmeli sonucu böyle kuruluyor: "şimdi ucuz atlattın,
+  /// üç hafta sonra kapıyı çalacak".
+  final Map<String, int> scheduledEvents;
+
+  /// Açılış sahnesi gösterilmiş bölümler.
+  ///
+  /// Aynı bölüm sahnesi iki kez gösterilmesin diye.
+  final List<String> seenChapterIds;
+
   // --- Türetilmiş değerler ----------------------------------------------
 
   /// Ekibin toplam haftalık maaş yükü ($).
@@ -188,6 +222,9 @@ class GameState {
   /// Karar verilmesi beklenen bir olay kartı var mı?
   bool get hasPendingEvent => pendingEventId != null;
 
+  /// Verilen hikâye işareti bırakılmış mı?
+  bool hasFlag(String flag) => storyFlags.contains(flag);
+
   // --- Yardımcılar -------------------------------------------------------
 
   /// Yeni oyun için başlangıç durumu.
@@ -228,6 +265,9 @@ class GameState {
     String? pendingEventId,
     bool clearPendingEvent = false,
     List<String>? seenEventIds,
+    List<String>? storyFlags,
+    Map<String, int>? scheduledEvents,
+    List<String>? seenChapterIds,
   }) => GameState(
     week: week ?? this.week,
     budget: budget ?? this.budget,
@@ -245,6 +285,9 @@ class GameState {
         ? null
         : (pendingEventId ?? this.pendingEventId),
     seenEventIds: seenEventIds ?? this.seenEventIds,
+    storyFlags: storyFlags ?? this.storyFlags,
+    scheduledEvents: scheduledEvents ?? this.scheduledEvents,
+    seenChapterIds: seenChapterIds ?? this.seenChapterIds,
   );
 
   Map<String, dynamic> toJson() => {
@@ -263,11 +306,17 @@ class GameState {
     'team': team.map((employee) => employee.toJson()).toList(),
     'pendingEventId': pendingEventId,
     'seenEventIds': seenEventIds,
+    'storyFlags': storyFlags,
+    'scheduledEvents': scheduledEvents,
+    'seenChapterIds': seenChapterIds,
   };
 
   factory GameState.fromJson(Map<String, dynamic> json) {
     final rawTeam = json['team'];
     final rawSeen = json['seenEventIds'];
+    final rawFlags = json['storyFlags'];
+    final rawScheduled = json['scheduledEvents'];
+    final rawChapters = json['seenChapterIds'];
     return GameState(
       week: readInt(json['week'], fallback: 1),
       budget: readInt(json['budget'], fallback: initialBudget),
@@ -303,6 +352,18 @@ class GameState {
       seenEventIds: rawSeen is List
           ? rawSeen.whereType<String>().toList(growable: false)
           : const [],
+      storyFlags: rawFlags is List
+          ? rawFlags.whereType<String>().toList(growable: false)
+          : const [],
+      scheduledEvents: rawScheduled is Map
+          ? {
+              for (final entry in rawScheduled.entries)
+                if (entry.key is String) '${entry.key}': readInt(entry.value),
+            }
+          : const {},
+      seenChapterIds: rawChapters is List
+          ? rawChapters.whereType<String>().toList(growable: false)
+          : const [],
     );
   }
 
@@ -322,7 +383,10 @@ class GameState {
       other.hiredConsultants == hiredConsultants &&
       other.pendingEventId == pendingEventId &&
       listEquals(other.team, team) &&
-      listEquals(other.seenEventIds, seenEventIds);
+      listEquals(other.seenEventIds, seenEventIds) &&
+      listEquals(other.storyFlags, storyFlags) &&
+      listEquals(other.seenChapterIds, seenChapterIds) &&
+      _mapEquals(other.scheduledEvents, scheduledEvents);
 
   @override
   int get hashCode => Object.hash(
@@ -340,6 +404,9 @@ class GameState {
     pendingEventId,
     listHash(team),
     listHash(seenEventIds),
+    listHash(storyFlags),
+    listHash(seenChapterIds),
+    listHash(scheduledEvents.keys.toList()..sort()),
   );
 
   @override

@@ -643,6 +643,144 @@ void main() {
     });
   });
 
+  group('hikâye zincirleri', () {
+    EventCard securityCard() => eventCardById('event_security_report')!;
+
+    GameState pendingSecurity() => GameState.newGame().copyWith(
+      week: 10,
+      pendingEventId: 'event_security_report',
+    );
+
+    test('seçim hikâye işareti bırakır', () {
+      final choice = securityCard().choiceById('ignore_report')!;
+      final result = GameEngine.resolveEvent(
+        pendingSecurity(),
+        securityCard(),
+        choice,
+      );
+
+      expect(result.state.hasFlag('ignored_security'), isTrue);
+      expect(result.state.storyFlags, contains('ignored_security'));
+    });
+
+    test('seçim ileri bir haftaya takip olayı planlar', () {
+      final choice = securityCard().choiceById('ignore_report')!;
+      final state = pendingSecurity();
+      final result = GameEngine.resolveEvent(state, securityCard(), choice);
+
+      expect(
+        result.state.scheduledEvents['event_security_disclosure'],
+        state.week + choice.scheduleDelayWeeks,
+      );
+    });
+
+    test('planlanan olay zamanı gelince rastgeleliğe rağmen çıkar', () {
+      final state = GameState.newGame().copyWith(
+        week: 14,
+        scheduledEvents: const {'event_security_disclosure': 14},
+      );
+
+      // noEvents olasılığı tutmaz; yine de planlanan olay gelmeli.
+      final drawn = GameEngine.rollEvent(state, noEvents);
+      expect(drawn, isNotNull);
+      expect(drawn!.id, 'event_security_disclosure');
+    });
+
+    test('zamanı gelmemiş olay çıkmaz', () {
+      final state = GameState.newGame().copyWith(
+        week: 10,
+        scheduledEvents: const {'event_security_disclosure': 14},
+      );
+      expect(GameEngine.rollEvent(state, noEvents), isNull);
+    });
+
+    test('bağışıklık penceresinde bile planlanan olay çıkar', () {
+      // Oyuncunun kendi seçiminin sonucu şansa bırakılmaz.
+      final state = GameState.newGame().copyWith(
+        week: 1,
+        scheduledEvents: const {'event_can_again': 1},
+      );
+      expect(GameEngine.rollEvent(state, noEvents)?.id, 'event_can_again');
+    });
+
+    test('en erken planlanan olay önce gelir', () {
+      final state = GameState.newGame().copyWith(
+        week: 20,
+        scheduledEvents: const {
+          'event_zeynep_leaves': 18,
+          'event_can_again': 15,
+        },
+      );
+      expect(GameEngine.dueScheduledEvent(state)?.id, 'event_can_again');
+    });
+
+    test('çözülen takip olayı plandan düşer', () {
+      final card = eventCardById('event_can_again')!;
+      final state = GameState.newGame().copyWith(
+        week: 15,
+        pendingEventId: card.id,
+        scheduledEvents: const {'event_can_again': 15},
+      );
+
+      final result = GameEngine.resolveEvent(state, card, card.choices.first);
+      expect(result.state.scheduledEvents, isEmpty);
+    });
+
+    test('takip kartları rastgele havuzdan gelmez', () {
+      final state = GameState.newGame().copyWith(week: 99);
+      // 200 çekilişte hiç takip kartı gelmemeli.
+      final random = Random(7);
+      for (var i = 0; i < 200; i++) {
+        final card = GameEngine.rollEvent(state, random);
+        if (card == null) continue;
+        expect(card.isFollowUp, isFalse, reason: card.id);
+      }
+    });
+
+    test('aynı işaret iki kez eklenmez', () {
+      final state = pendingSecurity().copyWith(
+        storyFlags: const ['ignored_security'],
+      );
+      final result = GameEngine.resolveEvent(
+        state,
+        securityCard(),
+        securityCard().choiceById('ignore_report')!,
+      );
+      expect(
+        result.state.storyFlags.where((f) => f == 'ignored_security').length,
+        1,
+      );
+    });
+  });
+
+  group('bölümler', () {
+    test('değerleme arttıkça bölüm ilerler', () {
+      final early = GameState.newGame();
+      final late = GameState.newGame().copyWith(valuation: 800000);
+      expect(GameEngine.chapterOf(early).id, 'garage');
+      expect(GameEngine.chapterOf(late).id, 'scale');
+    });
+
+    test('görülmemiş bölüm bildirilir, görülünce susar', () {
+      final state = GameState.newGame().copyWith(valuation: 500000);
+      final chapter = GameEngine.unseenChapter(state);
+      expect(chapter, isNotNull);
+      expect(chapter!.id, 'growth');
+
+      final marked = GameEngine.markChapterSeen(state, chapter);
+      expect(GameEngine.unseenChapter(marked), isNull);
+      expect(marked.seenChapterIds, contains('growth'));
+    });
+
+    test('aynı bölüm iki kez işaretlenmez', () {
+      var state = GameState.newGame();
+      final chapter = GameEngine.chapterOf(state);
+      state = GameEngine.markChapterSeen(state, chapter);
+      state = GameEngine.markChapterSeen(state, chapter);
+      expect(state.seenChapterIds, hasLength(1));
+    });
+  });
+
   group('ipucu hakkı', () {
     test('yeni oyunda ücretsiz hak kadar ipucu var', () {
       final state = GameState.newGame();

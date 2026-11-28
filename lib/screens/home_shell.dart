@@ -31,17 +31,38 @@ class HomeShell extends ConsumerStatefulWidget {
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
 
-  /// Aynı kart için sheet'in iki kez açılmasını engeller.
+  /// Açılıştaki gösterimin iki kez tetiklenmesini engeller.
   bool _eventSheetOpen = false;
 
   @override
   void initState() {
     super.initState();
     // Uygulama kayıtlı bir olay kartıyla açıldıysa onu hemen göster.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showPendingEvent());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showOpeningScene());
+  }
+
+  /// Açılış sahnesi: önce yeni bölüm, sonra bekleyen karar.
+  ///
+  /// Sıra önemli: oyuncu önce nerede olduğunu öğrensin, sonra karar
+  /// versin. Yeni oyunun ilk bölümü de burada gösteriliyor — ilk
+  /// sprint'ten sonra göstermek hikâyeyi geç başlatıyordu.
+  Future<void> _showOpeningScene() async {
+    final controller = ref.read(gameControllerProvider.notifier);
+    final chapter = controller.unseenChapter;
+
+    if (chapter != null && mounted) {
+      controller.markChapterSeen(chapter);
+      await showChapterSheet(context, chapter);
+    }
+    if (mounted) await _showPendingEvent();
   }
 
   /// Karar bekleyen olay kartı varsa sheet'i açar.
+  ///
+  /// Yalnızca **açılışta** çağrılıyor: kayıtta bekleyen bir karar varsa
+  /// oyuncu onunla karşılaşsın diye. Oyun sırasında çıkan olayları
+  /// tetikleyen akışın kendisi (ofis aksiyonu, işe alım) gösteriyor;
+  /// burada da göstermek aynı kartı iki kez açıyordu.
   Future<void> _showPendingEvent() async {
     if (_eventSheetOpen) return;
     final card = ref.read(gameControllerProvider.notifier).pendingEvent;
@@ -55,17 +76,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(stringsProvider);
-
-    // Durum dışarıdan değişip (ör. ekip ekranından işe alım) olay kartı
-    // çıktıysa onu da yakala.
-    ref.listen(gameControllerProvider, (previous, next) {
-      if (next.hasPendingEvent &&
-          previous?.pendingEventId != next.pendingEventId) {
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => _showPendingEvent(),
-        );
-      }
-    });
 
     return Scaffold(
       appBar: AppBar(

@@ -42,27 +42,30 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  Widget app(InMemoryStorageService storage, {ShareService? share}) =>
-      ProviderScope(
-        overrides: [
-          storageServiceProvider.overrideWithValue(storage),
-          randomProvider.overrideWithValue(noEvents),
-          if (share != null) shareServiceProvider.overrideWithValue(share),
-        ],
-        // Hareket azaltma açık: sonsuz nabız animasyonları pumpAndSettle'ı
-        // kilitlemesin ve daktilo efekti metni hemen tam göstersin.
-        //
-        // MediaQueryData gerçek görünümden türetiliyor; sıfırdan kurulan bir
-        // MediaQueryData ekran boyutunu 0x0 yapıyor ve dokunmalar hedefi
-        // bulamıyor.
-        child: Builder(
-          builder: (context) => MediaQuery(
-            data: MediaQueryData.fromView(View.of(context))
-                .copyWith(disableAnimations: true),
-            child: const TechDebtTycoonApp(),
-          ),
-        ),
-      );
+  Widget app(
+    InMemoryStorageService storage, {
+    ShareService? share,
+    Random? random,
+  }) => ProviderScope(
+    overrides: [
+      storageServiceProvider.overrideWithValue(storage),
+      randomProvider.overrideWithValue(random ?? noEvents),
+      if (share != null) shareServiceProvider.overrideWithValue(share),
+    ],
+    // Hareket azaltma açık: sonsuz nabız animasyonları pumpAndSettle'ı
+    // kilitlemesin ve daktilo efekti metni hemen tam göstersin.
+    //
+    // MediaQueryData gerçek görünümden türetiliyor; sıfırdan kurulan bir
+    // MediaQueryData ekran boyutunu 0x0 yapıyor ve dokunmalar hedefi
+    // bulamıyor.
+    child: Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQueryData.fromView(View.of(context))
+            .copyWith(disableAnimations: true),
+        child: const TechDebtTycoonApp(),
+      ),
+    ),
+  );
 
   /// Alt navigasyon çubuğundaki sekme etiketini bulur.
   ///
@@ -74,8 +77,17 @@ void main() {
   );
 
   /// Onboarding'i tamamlanmış sayan depolama (oyuna doğrudan girsin).
+  ///
+  /// Bölüm sahneleri de görülmüş sayılıyor: açılışta araya girip
+  /// testlerin konusu olmayan bir panel açmasınlar. Bölüm akışının kendi
+  /// testleri aşağıda.
   InMemoryStorageService readyStorage({GameState? gameState}) =>
-      InMemoryStorageService(gameState: gameState, onboardingCompleted: true);
+      InMemoryStorageService(
+        gameState: (gameState ?? GameState.newGame()).copyWith(
+          seenChapterIds: kChapters.map((c) => c.id).toList(),
+        ),
+        onboardingCompleted: true,
+      );
 
   group('onboarding', () {
     testWidgets('ilk açılışta tanıtım gösterilir', (tester) async {
@@ -420,6 +432,42 @@ void main() {
       expect(find.text(card.title), findsNothing);
     });
 
+    testWidgets('sprint sonunda olay kartı yalnızca bir kez sorulur', (
+      tester,
+    ) async {
+      useTallPhone(tester);
+      // Olay her zaman çıksın.
+      final storage = readyStorage(
+        gameState: GameState.newGame().copyWith(week: 6),
+      );
+      await tester.pumpWidget(app(storage, random: _AlwaysEvents()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(kRefactorAction.name));
+      await tester.pumpAndSettle();
+
+      // Önce hafta özeti. Olay çıktığında butonu "Devam" yazıyor.
+      expect(find.textContaining('kapandı'), findsOneWidget);
+      await tester.tap(find.text(strings[StringKey.eventContinueButton]));
+      await tester.pumpAndSettle();
+
+      // Tek bir olay sheet'i açık olmalı.
+      expect(find.byType(EventSheet), findsOneWidget);
+      final card = tester.widget<EventSheet>(find.byType(EventSheet)).card;
+
+      // Bir seçenek seç ve sonucu kapat.
+      await tester.tap(find.text(card.choices.first.label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings[StringKey.eventContinueButton]));
+      await tester.pumpAndSettle();
+
+      // Altından ikinci bir kart çıkmamalı — asıl hata buydu.
+      expect(find.byType(EventSheet), findsNothing);
+      expect(storage.loadGameState()!.hasPendingEvent, isFalse);
+      // Oyun devam ediyor: aksiyonlar geri geldi.
+      expect(find.text(kRefactorAction.name), findsOneWidget);
+    });
+
     testWidgets('kart kapatılabiliyor ve ofiste hatırlatma kalıyor', (
       tester,
     ) async {
@@ -574,6 +622,77 @@ void main() {
     });
   });
 
+  group('bölümler', () {
+    testWidgets('yeni oyunda ilk bölüm sahnesi açılışta gösterilir', (
+      tester,
+    ) async {
+      useTallPhone(tester);
+      final storage = InMemoryStorageService(onboardingCompleted: true);
+      await tester.pumpWidget(app(storage));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChapterSheet), findsOneWidget);
+      expect(find.text(kChapters.first.name), findsOneWidget);
+      expect(find.text(kChapters.first.tagline), findsOneWidget);
+
+      await tester.tap(find.text(strings[StringKey.chapterContinueButton]));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChapterSheet), findsNothing);
+      // Görüldüğü kaydedilmeli: bir daha açılmamalı.
+      expect(storage.loadGameState()!.seenChapterIds, contains('garage'));
+    });
+
+    testWidgets('görülmüş bölüm sahnesi tekrar açılmaz', (tester) async {
+      useTallPhone(tester);
+      await tester.pumpWidget(app(readyStorage()));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChapterSheet), findsNothing);
+    });
+
+    testWidgets('ofis başlığında bölüm adı görünür', (tester) async {
+      useTallPhone(tester);
+      await tester.pumpWidget(
+        app(
+          readyStorage(
+            gameState: GameState.newGame().copyWith(valuation: 500000),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Büyüme'), findsWidgets);
+    });
+
+    testWidgets('değerleme eşiği aşılınca yeni bölüm sahnesi gelir', (
+      tester,
+    ) async {
+      useTallPhone(tester);
+      // Garaj görülmüş; bir sprint sonunda Tohum eşiği aşılacak.
+      final storage = InMemoryStorageService(
+        onboardingCompleted: true,
+        gameState: GameState.newGame().copyWith(
+          week: 4,
+          valuation: 140000,
+          seenChapterIds: const ['garage'],
+        ),
+      );
+      await tester.pumpWidget(app(storage));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(kShipFeatureAction.name));
+      await tester.pumpAndSettle();
+      // Önce hafta özeti kapanır.
+      await tester.tap(find.text(strings[StringKey.sprintResultContinue]));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChapterSheet), findsOneWidget);
+      expect(find.text(kChapters[1].name), findsOneWidget);
+      expect(storage.loadGameState()!.seenChapterIds, contains('seed'));
+    });
+  });
+
   group('nasıl oynanır', () {
     testWidgets('yardım ekranı açılıyor ve kuralları anlatıyor', (
       tester,
@@ -687,6 +806,18 @@ void main() {
       expect(find.text(strings[StringKey.ctoNoteWonClean]), findsOneWidget);
     });
   });
+}
+
+/// Olay kartı her zaman çıksın.
+class _AlwaysEvents implements Random {
+  @override
+  double nextDouble() => 0;
+
+  @override
+  int nextInt(int max) => 0;
+
+  @override
+  bool nextBool() => true;
 }
 
 /// Olay kartı asla çıkmasın: `nextDouble` her zaman 1.0 döner.

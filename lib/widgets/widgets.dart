@@ -15,6 +15,7 @@ export 'resource_header.dart';
 export 'score_card.dart';
 export 'section_label.dart';
 export 'sheets/ad_sheet.dart';
+export 'sheets/chapter_sheet.dart';
 export 'sheets/event_sheet.dart';
 export 'sheets/glossary_sheet.dart';
 export 'sheets/hint_sheet.dart';

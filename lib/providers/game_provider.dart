@@ -99,6 +99,16 @@ class GameController extends Notifier<GameState> {
     return resolution;
   }
 
+  /// Oyuncunun henüz görmediği bölüm (varsa).
+  Chapter? get unseenChapter => GameEngine.unseenChapter(state);
+
+  /// Bölüm sahnesini görülmüş olarak işaretler ve kaydeder.
+  void markChapterSeen(Chapter chapter) {
+    final next = GameEngine.markChapterSeen(state, chapter);
+    if (next == state) return;
+    _commit(next);
+  }
+
   /// Ücretsiz bir ipucu hakkı harcar.
   ///
   /// Hak kalmadıysa `false` döner; UI o zaman reklam teklif eder.
@@ -181,6 +191,11 @@ abstract final class CtoNoteKeys {
   static const String lostMeltdown = 'lost_meltdown';
   static const String lostResignation = 'lost_resignation';
 }
+
+/// Oyunun içinde bulunduğu hikâye bölümü.
+final currentChapterProvider = Provider<Chapter>((ref) {
+  return GameEngine.chapterOf(ref.watch(gameControllerProvider));
+});
 
 /// Kariyer geçmişi: tamamlanmış oyunlar, en yeniden en eskiye.
 final gameRecordsProvider = Provider<List<GameRecord>>((ref) {

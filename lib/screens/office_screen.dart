@@ -29,7 +29,11 @@ class OfficeScreen extends ConsumerWidget {
       padding: const EdgeInsets.all(AppDimens.screenPadding),
       children: [
         // Oyuncuyu adıyla karşıla: kararların kime ait olduğu belli olsun.
-        _Greeting(profile: ref.watch(ctoProfileProvider), week: state.week),
+        _Greeting(
+          profile: ref.watch(ctoProfileProvider),
+          week: state.week,
+          chapter: ref.watch(currentChapterProvider),
+        ),
         const SizedBox(height: AppDimens.gapMd),
         ResourceHeader(state: state),
         const SizedBox(height: AppDimens.gapLg),
@@ -130,10 +134,25 @@ class OfficeScreen extends ConsumerWidget {
     await showSprintResultSheet(context, result);
     if (!context.mounted) return;
 
+    // Yeni bölüme girildiyse önce sahnesi oynasın: hikâye, krizden önce
+    // gelsin ki oyuncu nerede olduğunu bilerek karar versin.
+    await _showChapterIfNew(context, ref);
+    if (!context.mounted) return;
+
     final event = result.triggeredEvent;
     if (event != null) {
       await showEventSheet(context, event);
     }
+  }
+
+  /// Henüz görülmemiş bir bölüme girildiyse açılış sahnesini gösterir.
+  Future<void> _showChapterIfNew(BuildContext context, WidgetRef ref) async {
+    final controller = ref.read(gameControllerProvider.notifier);
+    final chapter = controller.unseenChapter;
+    if (chapter == null) return;
+
+    controller.markChapterSeen(chapter);
+    await showChapterSheet(context, chapter);
   }
 }
 
@@ -207,10 +226,15 @@ class _PendingEventCard extends ConsumerWidget {
 
 /// Oyuncuya adıyla seslenen karşılama satırı.
 class _Greeting extends ConsumerWidget {
-  const _Greeting({required this.profile, required this.week});
+  const _Greeting({
+    required this.profile,
+    required this.week,
+    required this.chapter,
+  });
 
   final CtoProfile profile;
   final int week;
+  final Chapter chapter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -233,9 +257,30 @@ class _Greeting extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              Text(
-                strings.format(StringKey.officeWeekLabel, {'week': '$week'}),
-                style: textTheme.labelSmall,
+              // Hafta + içinde bulunulan hikâye bölümü yan yana: oyuncu
+              // nerede olduğunu hep görsün.
+              Row(
+                children: [
+                  Text(
+                    strings.format(StringKey.officeWeekLabel, {
+                      'week': '$week',
+                    }),
+                    style: textTheme.labelSmall,
+                  ),
+                  const SizedBox(width: AppDimens.gapSm),
+                  Text('·', style: textTheme.labelSmall),
+                  const SizedBox(width: AppDimens.gapSm),
+                  Flexible(
+                    child: Text(
+                      '${chapter.index}. ${chapter.name}',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: AppColors.forCharacter(chapter.introSpeakerId),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

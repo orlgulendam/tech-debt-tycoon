@@ -28,6 +28,7 @@ class EventCard {
     required this.severity,
     required this.choices,
     this.minWeek = 1,
+    this.isFollowUp = false,
   });
 
   /// Tekil kimlik (ör. `event_friday_deploy`).
@@ -47,6 +48,13 @@ class EventCard {
 
   /// Seçenekler. Her kartta en az 2 seçenek bulunur.
   final List<EventChoice> choices;
+
+  /// Bu kart yalnızca bir önceki seçimin sonucu olarak mı çıkar?
+  ///
+  /// `true` ise rastgele havuza girmez; sadece bir seçeneğin planladığı
+  /// hafta geldiğinde çıkar. Böylece takip olayları bağlamsız biçimde
+  /// karşına çıkmıyor.
+  final bool isFollowUp;
 
   /// Bu olayın çıkabileceği en erken hafta.
   ///
@@ -73,6 +81,7 @@ class EventCard {
     EventSeverity? severity,
     List<EventChoice>? choices,
     int? minWeek,
+    bool? isFollowUp,
   }) => EventCard(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -81,6 +90,7 @@ class EventCard {
     severity: severity ?? this.severity,
     choices: choices ?? this.choices,
     minWeek: minWeek ?? this.minWeek,
+    isFollowUp: isFollowUp ?? this.isFollowUp,
   );
 
   @override

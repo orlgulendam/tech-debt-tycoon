@@ -401,7 +401,8 @@ void main() {
       await tester.pumpWidget(app(storage));
       await tester.pumpAndSettle();
 
-      expect(find.text(card.title), findsOneWidget);
+      // Başlık hem sheet'te hem arkadaki hatırlatma kartında görünür.
+      expect(find.text(card.title), findsWidgets);
       for (final choice in card.choices) {
         expect(find.text(choice.label), findsOneWidget, reason: choice.id);
       }
@@ -417,6 +418,38 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(card.title), findsNothing);
+    });
+
+    testWidgets('kart kapatılabiliyor ve ofiste hatırlatma kalıyor', (
+      tester,
+    ) async {
+      useTallPhone(tester);
+      final card = eventCardById('event_friday_deploy')!;
+      final storage = readyStorage(
+        gameState: GameState.newGame().copyWith(
+          week: 6,
+          pendingEventId: card.id,
+        ),
+      );
+      await tester.pumpWidget(app(storage));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EventSheet), findsOneWidget);
+      Navigator.of(tester.element(find.byType(EventSheet))).pop();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EventSheet), findsNothing);
+      // Karar kaybolmuyor: ofiste hatırlatma kartı duruyor.
+      expect(find.text(strings[StringKey.eventPendingTitle]), findsOneWidget);
+      expect(storage.loadGameState()!.hasPendingEvent, isTrue);
+      // Sprint oynanamaz: aksiyon listesi gizli.
+      expect(find.text(kRefactorAction.name), findsNothing);
+
+      // "Karara dön" sheet'i yeniden açar.
+      await tester.tap(find.text(strings[StringKey.eventPendingButton]));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EventSheet), findsOneWidget);
     });
   });
 

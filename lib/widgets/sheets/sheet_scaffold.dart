@@ -115,6 +115,9 @@ Future<T?> showAppSheet<T>({
     isScrollControlled: true,
     isDismissible: dismissible,
     enableDrag: dismissible,
+    // Sürükleme çubuğu "beni kapatabilirsin" sözü veriyor; kapanmayan
+    // bir sheet'te göstermek yalan oluyor.
+    showDragHandle: dismissible,
     useSafeArea: true,
     backgroundColor: AppColors.surface,
   );

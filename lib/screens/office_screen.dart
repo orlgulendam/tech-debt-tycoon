@@ -44,23 +44,30 @@ class OfficeScreen extends ConsumerWidget {
           _AdvisorRow(hint: hint),
           const SizedBox(height: AppDimens.gapLg),
 
-          SectionLabel(strings[StringKey.officeActionsSectionTitle]),
-          Text(
-            strings[StringKey.officeChooseAction],
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: AppDimens.gapMd),
-
-          for (final action in content.actions) ...[
-            ActionCard(
-              action: action,
-              highlighted: hint.suggestedActionId == action.id,
-              cost: GameEngine.actionCost(action),
-              lockedReason: _lockedReason(strings, state, action),
-              onTap: () => _onAction(context, ref, action),
-              onLockedTap: () => ref.read(hapticsProvider).warning(),
+          // Karar bekleyen olay varsa aksiyonlar yerine onu göster:
+          // sprint zaten oynanamıyor, kilitli kart listesi göstermek
+          // oyuncuyu "neden hiçbir şey olmuyor" diye bırakıyordu.
+          if (state.hasPendingEvent)
+            const _PendingEventCard()
+          else ...[
+            SectionLabel(strings[StringKey.officeActionsSectionTitle]),
+            Text(
+              strings[StringKey.officeChooseAction],
+              style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: AppDimens.gapMd),
+
+            for (final action in content.actions) ...[
+              ActionCard(
+                action: action,
+                highlighted: hint.suggestedActionId == action.id,
+                cost: GameEngine.actionCost(action),
+                lockedReason: _lockedReason(strings, state, action),
+                onTap: () => _onAction(context, ref, action),
+                onLockedTap: () => ref.read(hapticsProvider).warning(),
+              ),
+              const SizedBox(height: AppDimens.gapMd),
+            ],
           ],
         ],
       ],
@@ -127,6 +134,74 @@ class OfficeScreen extends ConsumerWidget {
     if (event != null) {
       await showEventSheet(context, event);
     }
+  }
+}
+
+/// Karar bekleyen olay kartını hatırlatan ve geri götüren kart.
+///
+/// Olay sheet'i kapatılabilir olduğu için oyuncunun karara dönecek bir
+/// yolu olmalı. Bu kart o yol.
+class _PendingEventCard extends ConsumerWidget {
+  const _PendingEventCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(stringsProvider);
+    final textTheme = Theme.of(context).textTheme;
+    final card = ref.read(gameControllerProvider.notifier).pendingEvent;
+    if (card == null) return const SizedBox.shrink();
+
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppDimens.radiusCard),
+        side: const BorderSide(color: AppColors.warning, width: 1.5),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppDimens.cardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Pulse(
+                  minOpacity: 0.5,
+                  child: const Icon(
+                    Icons.priority_high,
+                    color: AppColors.warning,
+                    size: AppDimens.iconMd,
+                  ),
+                ),
+                const SizedBox(width: AppDimens.gapSm),
+                Expanded(
+                  child: Text(
+                    strings[StringKey.eventPendingTitle],
+                    style: textTheme.titleSmall?.copyWith(
+                      color: AppColors.warning,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppDimens.gapSm),
+            Text(card.title, style: textTheme.titleMedium),
+            const SizedBox(height: AppDimens.gapXs),
+            Text(
+              strings[StringKey.eventPendingBody],
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppDimens.gapMd),
+            FilledButton.icon(
+              onPressed: () {
+                ref.read(hapticsProvider).selection();
+                showEventSheet(context, card);
+              },
+              icon: const Icon(Icons.arrow_forward, size: AppDimens.iconSm),
+              label: Text(strings[StringKey.eventPendingButton]),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

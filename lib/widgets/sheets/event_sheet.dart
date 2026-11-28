@@ -191,11 +191,16 @@ class _ChoiceButton extends StatelessWidget {
 
 /// Olay kartı sheet'ini açar.
 ///
-/// Kapatılamaz: oyuncu karar vermek zorunda.
+/// Kapatılabilir. Önceden kapatılamıyordu — "oyuncu karar vermek zorunda"
+/// diye — ama bu iki şeyi birden bozuyordu: oyuncu kararını vermeden
+/// sözlüğe bakamıyordu (oysa sözlük tam da bunun için var) ve geri
+/// dönmenin hiçbir yolu olmadığı için ekran bozulmuş gibi görünüyordu.
+///
+/// Kart durumda beklemeye devam ediyor: kapatılsa bile ofis ekranı
+/// "karar bekliyor" kartını gösteriyor ve sprint oynanamıyor.
 Future<void> showEventSheet(BuildContext context, EventCard card) {
   return showAppSheet<void>(
     context: context,
-    dismissible: false,
     builder: (context) => EventSheet(card: card),
   );
 }

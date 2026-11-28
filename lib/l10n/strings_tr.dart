@@ -122,6 +122,12 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.eventChooseOption: 'Karar senin:',
   StringKey.eventOutcomeTitle: 'Sonuç',
   StringKey.eventContinueButton: 'Devam',
+  StringKey.eventPendingTitle: 'Karar bekliyor',
+  StringKey.eventPendingBody:
+      'Bu karara bağlanmadan yeni bir hafta başlatamazsın. Acelen yoksa '
+      'sözlüğe bakıp öyle dön.',
+  StringKey.eventPendingButton: 'Karara dön',
+  StringKey.eventDecideLater: 'Kapatabilirsin; karar seni ofiste bekler.',
 
   // --- Ekip ekranı ---
   StringKey.teamTitle: 'Ekip',

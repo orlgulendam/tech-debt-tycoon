@@ -99,6 +99,10 @@ enum StringKey {
   eventChooseOption,
   eventOutcomeTitle,
   eventContinueButton,
+  eventPendingTitle,
+  eventPendingBody,
+  eventPendingButton,
+  eventDecideLater,
 
   // --- Ekip ekranı ---
   teamTitle,

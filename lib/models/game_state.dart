@@ -1,0 +1,558 @@
+import 'employee.dart';
+import 'game_effect.dart';
+import 'start_scenario.dart';
+import 'model_utils.dart';
+
+/// Oyunun genel durumu.
+enum GameStatus {
+  /// Oyun devam ediyor.
+  playing,
+
+  /// Unicorn! Değerleme hedefe ulaştı.
+  won,
+
+  /// Oyun kaybedildi; nedeni [GameState.lossReason] içinde.
+  lost,
+}
+
+/// Oyunun kaybedilme nedeni.
+enum LossReason {
+  /// Bütçe 0$'a düştü.
+  bankruptcy,
+
+  /// Teknik borç %100'e ulaştı; sunucular yandı.
+  serverMeltdown,
+
+  /// Ekip morali %0'a düştü; toplu istifa.
+  massResignation,
+
+  /// Rakip şirket önce unicorn oldu; yatırımcılar oraya gitti.
+  rivalUnicorn,
+}
+
+/// Oyunun bütün değişken durumunu tutan değişmez (immutable) kök model.
+///
+/// Aşama 2'deki motor her hafta bu nesneden yenisini üretir; hiçbir alan
+/// yerinde değiştirilmez. Kayıt sistemi de doğrudan bunu serileştirir.
+class GameState {
+  const GameState({
+    required this.week,
+    required this.budget,
+    required this.valuation,
+    required this.weeklyRevenue,
+    required this.techDebt,
+    required this.teamMorale,
+    this.rivalValuation = initialRivalValuation,
+    this.status = GameStatus.playing,
+    this.lossReason,
+    this.resolvedCrises = 0,
+    this.usedFreeHints = 0,
+    this.hiredConsultants = 0,
+    this.team = const [],
+    this.pendingEventId,
+    this.seenEventIds = const [],
+    this.actionCounts = const {},
+    this.scenarioId = defaultScenarioId,
+    this.lastActionId,
+    this.actionStreak = 0,
+    this.completedObjectiveIds = const [],
+    this.storyFlags = const [],
+    this.scheduledEvents = const {},
+    this.seenChapterIds = const [],
+  });
+
+  // --- Oyun dengesi sabitleri -------------------------------------------
+  // Bu değerler durumun değişmezleridir (başlangıç noktası ve sınırlar).
+  // Aksiyon/olay gibi veriye bağlı ayarlar `lib/data/` altında durur.
+
+  /// Başlangıç bütçesi ($).
+  static const int initialBudget = 15000;
+
+  /// Başlangıç değerlemesi ($).
+  static const int initialValuation = 50000;
+
+  /// Başlangıç haftalık geliri ($/hafta).
+  static const int initialWeeklyRevenue = 2000;
+
+  /// Başlangıç teknik borcu (%).
+  static const int initialTechDebt = 10;
+
+  /// Başlangıç ekip morali (%).
+  static const int initialTeamMorale = 75;
+
+  /// Kazanmak için gerekli değerleme ($) — Unicorn eşiği.
+  static const int winValuation = 1000000;
+
+  /// Senaryo seçilmemiş kayıtların düştüğü varsayılan senaryo kimliği.
+  static const String defaultScenarioId = 'garage';
+
+  /// Rakip şirketin başlangıç değerlemesi ($).
+  ///
+  /// Seninkinden yüksek: oyun "önde başlayıp korumaya" değil,
+  /// "geriden gelip geçmeye" kuruluyor.
+  static const int initialRivalValuation = 70000;
+
+  /// Yüzde cinsinden ölçeklerin alt ve üst sınırı.
+  static const int minPercent = 0;
+  static const int maxPercent = 100;
+
+  /// Teknik borcun "tehlikeli" sayıldığı eşik (%).
+  /// Zeynep bu eşiğin üstünde sert uyarılar verir.
+  static const int highTechDebtThreshold = 60;
+
+  /// Moralin "düşük" sayıldığı eşik (%).
+  static const int lowMoraleThreshold = 30;
+
+  /// Bütçenin "düşük" sayıldığı eşik ($).
+  static const int lowBudgetThreshold = 5000;
+
+  /// İki haritayı karşılaştırır.
+  static bool _mapEquals(Map<String, int> a, Map<String, int> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
+  /// Kayıt şeması sürümü.
+  ///
+  /// Sürüm geçmişi:
+  /// * 1 — ilk şema (Aşama 1).
+  /// * 2 — `pendingEventId` ve `seenEventIds` eklendi (Aşama 2).
+  /// * 3 — hikâye katmanı: `storyFlags`, `scheduledEvents`,
+  ///   `seenChapterIds`.
+  /// * 4 — görev katmanı: `actionCounts`, `completedObjectiveIds`.
+  /// * 5 — rakip şirket: `rivalValuation`.
+  /// * 6 — aksiyon yankıları: `lastActionId`, `actionStreak`.
+  /// * 7 — başlangıç senaryoları: `scenarioId`.
+  ///
+  /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
+  /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
+  /// okunur.
+  static const int schemaVersion = 7;
+
+  // --- Durum alanları ----------------------------------------------------
+
+  /// Kaçıncı hafta (sprint). 1'den başlar.
+  final int week;
+
+  /// Nakit bütçe ($). 0'a düşerse iflas.
+  final int budget;
+
+  /// Şirket değerlemesi ($). [winValuation]'a ulaşırsa oyun kazanılır.
+  final int valuation;
+
+  /// Haftalık gelir ($/hafta). Her hafta bütçeye eklenir.
+  final int weeklyRevenue;
+
+  /// Teknik borç (%, 0-100). 100'e ulaşırsa sunucular yanar.
+  final int techDebt;
+
+  /// Ekip morali (%, 0-100). 0'a düşerse toplu istifa.
+  final int teamMorale;
+
+  /// Rakip şirketin değerlemesi ($).
+  ///
+  /// Her hafta kendi başına büyüyor. [winValuation]'a senden önce
+  /// ulaşırsa oyun kaybedilir. Oyundaki tek zaman baskısı bu: onsuz
+  /// "yavaş ama risksiz" oynamanın hiçbir bedeli yok.
+  final int rivalValuation;
+
+  /// Oyunun genel durumu (devam/kazandı/kaybetti).
+  final GameStatus status;
+
+  /// Kaybedildiyse nedeni; aksi halde `null`.
+  final LossReason? lossReason;
+
+  /// Başarıyla çözülen kriz (olay kartı) sayısı. Skor kartında gösterilir.
+  final int resolvedCrises;
+
+  /// Kullanılan ücretsiz ipucu sayısı. Hak dolunca reklam istenir (Aşama 2).
+  final int usedFreeHints;
+
+  /// Reklam izleyerek tutulan danışman sayısı.
+  final int hiredConsultants;
+
+  /// Ekipteki çalışanlar.
+  final List<Employee> team;
+
+  /// Oyuncunun henüz karar vermediği olay kartının kimliği.
+  ///
+  /// Kayda yazıldığı için oyuncu olay kartı açıkken uygulamayı kapatsa bile
+  /// açtığında aynı kararla karşılaşır.
+  final String? pendingEventId;
+
+  /// Bu oyunda daha önce görülmüş olay kartlarının kimlikleri.
+  ///
+  /// Motor önce görülmemiş kartları seçer; havuz tükenirse baştan başlar.
+  final List<String> seenEventIds;
+
+  /// Hangi aksiyonun kaç kez oynandığı: aksiyon kimliği → sayı.
+  ///
+  /// Hem görev koşulları hem de oyun sonu karnesindeki "nasıl oynadın"
+  /// özeti bunu okuyor.
+  final Map<String, int> actionCounts;
+
+  /// Bu oyunun başlangıç senaryosu.
+  ///
+  /// Karnede ve geçmiş kayıtlarda görünüyor: aynı değerlemeye %45
+  /// borçla başlayıp ulaşmakla sıfırdan ulaşmak aynı şey değil.
+  final String scenarioId;
+
+  /// Son oynanan aksiyonun kimliği.
+  ///
+  /// Yankı (bkz. [ActionEcho]) mekanizması için: aynı kararı üst üste
+  /// vermek haftalar sonra geri dönüyor.
+  final String? lastActionId;
+
+  /// Son aksiyonun üst üste kaç hafta oynandığı.
+  ///
+  /// İlk oynanışta 1'dir. Farklı bir aksiyon seçilince 1'e döner.
+  final int actionStreak;
+
+  /// Tamamlanmış görevlerin kimlikleri.
+  final List<String> completedObjectiveIds;
+
+  /// Oyuncunun seçimlerinden kalan hikâye işaretleri.
+  ///
+  /// Bir olay seçeneği işaret bırakabilir (ör. güvenlik açığını görmezden
+  /// gelmek) ve sonraki olaylar bunu okuyabilir. Seçimlerin sayıdan ibaret
+  /// kalmamasını, haftalar sonra geri dönmesini sağlayan mekanizma bu.
+  final List<String> storyFlags;
+
+  /// İleri bir haftaya planlanmış olaylar: olay kimliği → hangi hafta.
+  ///
+  /// Bir seçimin gecikmeli sonucu böyle kuruluyor: "şimdi ucuz atlattın,
+  /// üç hafta sonra kapıyı çalacak".
+  final Map<String, int> scheduledEvents;
+
+  /// Açılış sahnesi gösterilmiş bölümler.
+  ///
+  /// Aynı bölüm sahnesi iki kez gösterilmesin diye.
+  final List<String> seenChapterIds;
+
+  // --- Türetilmiş değerler ----------------------------------------------
+
+  /// Ekibin toplam haftalık maaş yükü ($).
+  int get totalSalaries =>
+      team.fold(0, (sum, employee) => sum + employee.weeklySalary);
+
+  /// Ekibin haftalık gelire toplam katkısı ($).
+  int get totalTeamRevenue =>
+      team.fold(0, (sum, employee) => sum + employee.revenueContribution);
+
+  /// Haftalık nakit akışı ($): temel gelir + ekip katkısı - maaşlar.
+  ///
+  /// Negatifse şirket her hafta para kaybediyor.
+  int get netWeeklyCashFlow => weeklyRevenue + totalTeamRevenue - totalSalaries;
+
+  /// Ekibin her hafta duruma uygulanan toplam borç ve moral etkisi.
+  ///
+  /// Nakit tarafı burada değil [netWeeklyCashFlow] içinde; bkz.
+  /// [Employee.weeklyDebtMoraleEffect].
+  GameEffect get teamDebtMoraleEffect => team.fold(
+    GameEffect.none,
+    (total, employee) => total + employee.weeklyDebtMoraleEffect,
+  );
+
+  /// Unicorn hedefine ilerleme (0.0 - 1.0 arası).
+  double get unicornProgress =>
+      (valuation / winValuation).clamp(0.0, 1.0).toDouble();
+
+  /// Rakibin unicorn hedefine ilerlemesi (0.0 - 1.0 arası).
+  double get rivalProgress =>
+      (rivalValuation / winValuation).clamp(0.0, 1.0).toDouble();
+
+  /// Rakip önde mi?
+  bool get isBehindRival => rivalValuation > valuation;
+
+  /// Rakiple arandaki fark ($). Pozitifse öndesin.
+  int get rivalGap => valuation - rivalValuation;
+
+  /// Teknik borç tehlikeli seviyede mi?
+  bool get isTechDebtCritical => techDebt >= highTechDebtThreshold;
+
+  /// Moral tehlikeli seviyede mi?
+  bool get isMoraleCritical => teamMorale <= lowMoraleThreshold;
+
+  /// Bütçe tehlikeli seviyede mi?
+  bool get isBudgetCritical => budget <= lowBudgetThreshold;
+
+  /// Oyun hâlâ oynanabilir durumda mı?
+  bool get isPlaying => status == GameStatus.playing;
+
+  /// Ekip boş mu? (Oyun tek başına CTO olarak başlar.)
+  bool get hasTeam => team.isNotEmpty;
+
+  /// Karar verilmesi beklenen bir olay kartı var mı?
+  bool get hasPendingEvent => pendingEventId != null;
+
+  /// Verilen hikâye işareti bırakılmış mı?
+  bool hasFlag(String flag) => storyFlags.contains(flag);
+
+  /// Verilen aksiyonun kaç kez oynandığı.
+  int actionCount(String actionId) => actionCounts[actionId] ?? 0;
+
+  /// Oynanan toplam sprint sayısı.
+  int get totalActions =>
+      actionCounts.values.fold(0, (sum, count) => sum + count);
+
+  // --- Yardımcılar -------------------------------------------------------
+
+  /// Yeni oyun için başlangıç durumu.
+  factory GameState.newGame() => const GameState(
+    week: 1,
+    budget: initialBudget,
+    valuation: initialValuation,
+    weeklyRevenue: initialWeeklyRevenue,
+    techDebt: initialTechDebt,
+    teamMorale: initialTeamMorale,
+  );
+
+  /// Seçilen senaryoyla başlangıç durumu.
+  ///
+  /// [GameState.newGame] bunun Garaj senaryosuyla çağrılmış hâli;
+  /// böylece tek bir başlangıç yolu var ve senaryo eklemek motorun
+  /// hiçbir yerine dokunmuyor.
+  factory GameState.fromScenario(StartScenario scenario) => GameState(
+    week: 1,
+    budget: scenario.budget,
+    valuation: scenario.valuation,
+    weeklyRevenue: scenario.weeklyRevenue,
+    techDebt: scenario.techDebt,
+    teamMorale: scenario.teamMorale,
+    rivalValuation: scenario.rivalValuation,
+    scenarioId: scenario.id,
+    team: scenario.team,
+    storyFlags: scenario.flags,
+  );
+
+  /// Yüzde alanlarını geçerli aralığa sıkıştırmış bir kopya döner.
+  ///
+  /// Motor efekt uyguladıktan sonra bunu çağırır; böylece teknik borç ve
+  /// moral asla 0-100 dışına taşmaz.
+  GameState clamped() => copyWith(
+    techDebt: clampInt(techDebt, minPercent, maxPercent),
+    teamMorale: clampInt(teamMorale, minPercent, maxPercent),
+  );
+
+  /// `lossReason`'ı da temizleyebilmek için `copyWith`'in yanında ayrı bayrak
+  /// kullanıyoruz: `clearLossReason: true` verilirse neden `null`'a çekilir.
+  GameState copyWith({
+    int? week,
+    int? budget,
+    int? valuation,
+    int? weeklyRevenue,
+    int? techDebt,
+    int? teamMorale,
+    int? rivalValuation,
+    GameStatus? status,
+    LossReason? lossReason,
+    bool clearLossReason = false,
+    int? resolvedCrises,
+    int? usedFreeHints,
+    int? hiredConsultants,
+    List<Employee>? team,
+    String? pendingEventId,
+    bool clearPendingEvent = false,
+    List<String>? seenEventIds,
+    Map<String, int>? actionCounts,
+    String? scenarioId,
+    String? lastActionId,
+    int? actionStreak,
+    List<String>? completedObjectiveIds,
+    List<String>? storyFlags,
+    Map<String, int>? scheduledEvents,
+    List<String>? seenChapterIds,
+  }) => GameState(
+    week: week ?? this.week,
+    budget: budget ?? this.budget,
+    valuation: valuation ?? this.valuation,
+    weeklyRevenue: weeklyRevenue ?? this.weeklyRevenue,
+    techDebt: techDebt ?? this.techDebt,
+    teamMorale: teamMorale ?? this.teamMorale,
+    rivalValuation: rivalValuation ?? this.rivalValuation,
+    status: status ?? this.status,
+    lossReason: clearLossReason ? null : (lossReason ?? this.lossReason),
+    resolvedCrises: resolvedCrises ?? this.resolvedCrises,
+    usedFreeHints: usedFreeHints ?? this.usedFreeHints,
+    hiredConsultants: hiredConsultants ?? this.hiredConsultants,
+    team: team ?? this.team,
+    pendingEventId: clearPendingEvent
+        ? null
+        : (pendingEventId ?? this.pendingEventId),
+    seenEventIds: seenEventIds ?? this.seenEventIds,
+    actionCounts: actionCounts ?? this.actionCounts,
+    scenarioId: scenarioId ?? this.scenarioId,
+    lastActionId: lastActionId ?? this.lastActionId,
+    actionStreak: actionStreak ?? this.actionStreak,
+    completedObjectiveIds: completedObjectiveIds ?? this.completedObjectiveIds,
+    storyFlags: storyFlags ?? this.storyFlags,
+    scheduledEvents: scheduledEvents ?? this.scheduledEvents,
+    seenChapterIds: seenChapterIds ?? this.seenChapterIds,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'schemaVersion': schemaVersion,
+    'week': week,
+    'budget': budget,
+    'valuation': valuation,
+    'weeklyRevenue': weeklyRevenue,
+    'techDebt': techDebt,
+    'teamMorale': teamMorale,
+    'rivalValuation': rivalValuation,
+    'status': status.name,
+    'lossReason': lossReason?.name,
+    'resolvedCrises': resolvedCrises,
+    'usedFreeHints': usedFreeHints,
+    'hiredConsultants': hiredConsultants,
+    'team': team.map((employee) => employee.toJson()).toList(),
+    'pendingEventId': pendingEventId,
+    'seenEventIds': seenEventIds,
+    'actionCounts': actionCounts,
+    'scenarioId': scenarioId,
+    'lastActionId': lastActionId,
+    'actionStreak': actionStreak,
+    'completedObjectiveIds': completedObjectiveIds,
+    'storyFlags': storyFlags,
+    'scheduledEvents': scheduledEvents,
+    'seenChapterIds': seenChapterIds,
+  };
+
+  factory GameState.fromJson(Map<String, dynamic> json) {
+    final rawTeam = json['team'];
+    final rawSeen = json['seenEventIds'];
+    final rawFlags = json['storyFlags'];
+    final rawCounts = json['actionCounts'];
+    final rawObjectives = json['completedObjectiveIds'];
+    final rawScheduled = json['scheduledEvents'];
+    final rawChapters = json['seenChapterIds'];
+    return GameState(
+      week: readInt(json['week'], fallback: 1),
+      budget: readInt(json['budget'], fallback: initialBudget),
+      valuation: readInt(json['valuation'], fallback: initialValuation),
+      weeklyRevenue: readInt(
+        json['weeklyRevenue'],
+        fallback: initialWeeklyRevenue,
+      ),
+      techDebt: readInt(json['techDebt'], fallback: initialTechDebt),
+      teamMorale: readInt(json['teamMorale'], fallback: initialTeamMorale),
+      rivalValuation: readInt(
+        json['rivalValuation'],
+        fallback: initialRivalValuation,
+      ),
+      status: enumFromName(
+        GameStatus.values,
+        json['status'],
+        fallback: GameStatus.playing,
+      ),
+      lossReason: json['lossReason'] == null
+          ? null
+          : enumFromName(
+              LossReason.values,
+              json['lossReason'],
+              fallback: LossReason.bankruptcy,
+            ),
+      resolvedCrises: readInt(json['resolvedCrises']),
+      usedFreeHints: readInt(json['usedFreeHints']),
+      hiredConsultants: readInt(json['hiredConsultants']),
+      team: rawTeam is List
+          ? rawTeam
+                .whereType<Map>()
+                .map((raw) => Employee.fromJson(Map<String, dynamic>.from(raw)))
+                .toList(growable: false)
+          : const [],
+      pendingEventId: json['pendingEventId'] as String?,
+      seenEventIds: rawSeen is List
+          ? rawSeen.whereType<String>().toList(growable: false)
+          : const [],
+      actionCounts: rawCounts is Map
+          ? {
+              for (final entry in rawCounts.entries)
+                if (entry.key is String) '${entry.key}': readInt(entry.value),
+            }
+          : const {},
+      scenarioId: json['scenarioId'] as String? ?? defaultScenarioId,
+      lastActionId: json['lastActionId'] as String?,
+      actionStreak: readInt(json['actionStreak']),
+      completedObjectiveIds: rawObjectives is List
+          ? rawObjectives.whereType<String>().toList(growable: false)
+          : const [],
+      storyFlags: rawFlags is List
+          ? rawFlags.whereType<String>().toList(growable: false)
+          : const [],
+      scheduledEvents: rawScheduled is Map
+          ? {
+              for (final entry in rawScheduled.entries)
+                if (entry.key is String) '${entry.key}': readInt(entry.value),
+            }
+          : const {},
+      seenChapterIds: rawChapters is List
+          ? rawChapters.whereType<String>().toList(growable: false)
+          : const [],
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is GameState &&
+      other.week == week &&
+      other.budget == budget &&
+      other.valuation == valuation &&
+      other.weeklyRevenue == weeklyRevenue &&
+      other.techDebt == techDebt &&
+      other.teamMorale == teamMorale &&
+      other.rivalValuation == rivalValuation &&
+      other.status == status &&
+      other.lossReason == lossReason &&
+      other.resolvedCrises == resolvedCrises &&
+      other.usedFreeHints == usedFreeHints &&
+      other.hiredConsultants == hiredConsultants &&
+      other.pendingEventId == pendingEventId &&
+      listEquals(other.team, team) &&
+      listEquals(other.seenEventIds, seenEventIds) &&
+      listEquals(other.storyFlags, storyFlags) &&
+      listEquals(other.completedObjectiveIds, completedObjectiveIds) &&
+      _mapEquals(other.actionCounts, actionCounts) &&
+      other.scenarioId == scenarioId &&
+      other.lastActionId == lastActionId &&
+      other.actionStreak == actionStreak &&
+      listEquals(other.seenChapterIds, seenChapterIds) &&
+      _mapEquals(other.scheduledEvents, scheduledEvents);
+
+  @override
+  // Object.hash en fazla 20 argüman alıyor; durum alanları bunu
+  // geçtiği için liste alan hashAll kullanılıyor.
+  int get hashCode => Object.hashAll([
+    week,
+    budget,
+    valuation,
+    weeklyRevenue,
+    techDebt,
+    teamMorale,
+    rivalValuation,
+    status,
+    lossReason,
+    resolvedCrises,
+    usedFreeHints,
+    hiredConsultants,
+    pendingEventId,
+    listHash(team),
+    listHash(seenEventIds),
+    listHash(storyFlags),
+    listHash(completedObjectiveIds),
+    listHash(actionCounts.keys.toList()..sort()),
+    scenarioId,
+    lastActionId,
+    actionStreak,
+    listHash(seenChapterIds),
+    listHash(scheduledEvents.keys.toList()..sort()),
+  ]);
+
+  @override
+  String toString() =>
+      'GameState(hafta: $week, bütçe: $budget\$, değerleme: $valuation\$, '
+      'borç: $techDebt%, moral: $teamMorale%, rakip: $rivalValuation\$, '
+      'durum: ${status.name})';
+}

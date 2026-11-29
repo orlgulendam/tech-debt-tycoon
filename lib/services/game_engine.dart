@@ -1,0 +1,542 @@
+import 'dart:math';
+
+import '../data/action_echoes.dart';
+import '../data/actions.dart';
+import '../data/chapters.dart';
+import '../data/events.dart';
+import '../data/objectives.dart';
+import '../data/game_balance.dart';
+import '../models/models.dart';
+
+/// Oyunun kuralları.
+///
+/// Tamamen **saf fonksiyonlardan** oluşur: içeride durum tutmaz, Riverpod
+/// ya da Flutter bilmez, rastgeleliği çağırandan alır. Bu yüzden her kural
+/// `dart test` ile deterministik biçimde test edilebilir.
+///
+/// Haftalık akış:
+/// 1. Oyuncu bir aksiyon seçer → [playSprint]
+/// 2. Hafta sonunda olay kartı çıkabilir → [SprintResult.triggeredEvent]
+/// 3. Oyuncu olayı karara bağlar → [resolveEvent]
+abstract final class GameEngine {
+  /// Bir efekti duruma uygular ve yüzdeleri 0-100 aralığına sıkıştırır.
+  ///
+  /// Bütçe bilinçli olarak sıkıştırılmaz: negatife düşmesi iflas demektir ve
+  /// [evaluateOutcome] bunu görmek zorundadır.
+  static GameState applyEffect(GameState state, GameEffect effect) {
+    return state
+        .copyWith(
+          budget: state.budget + effect.budgetDelta,
+          // Gelir ve değerleme negatif olamaz.
+          weeklyRevenue: max(0, state.weeklyRevenue + effect.revenueDelta),
+          valuation: max(0, state.valuation + effect.valuationDelta),
+          techDebt: state.techDebt + effect.techDebtDelta,
+          teamMorale: state.teamMorale + effect.moraleDelta,
+          rivalValuation: max(0, state.rivalValuation + effect.rivalDelta),
+        )
+        .clamped();
+  }
+
+  /// Teknik borcun gelire uyguladığı çarpan (0.0 - 1.0).
+  ///
+  /// Borç [GameBalance.debtRevenuePenaltyThreshold] altındaysa ceza yok.
+  /// Üstündeyse her puan geliri biraz daha ısırır, ama çarpan
+  /// [GameBalance.minRevenueMultiplier] altına inmez.
+  static double revenueMultiplier(int techDebt) {
+    if (techDebt <= GameBalance.debtRevenuePenaltyThreshold) return 1;
+    final excess = techDebt - GameBalance.debtRevenuePenaltyThreshold;
+    final multiplier = 1 - excess * GameBalance.revenuePenaltyPerDebtPoint;
+    return max(GameBalance.minRevenueMultiplier, multiplier);
+  }
+
+  /// Moralin verimliliğe etkisi (0.0 - 1.0).
+  ///
+  /// [GameBalance.fullEffectivenessMorale] üstünde ceza yok; altına
+  /// indikçe çarpan doğrusal olarak [GameBalance.minMoraleMultiplier]'a
+  /// yaklaşır. Tükenmiş bir ekip çalışmayı bırakmaz ama az iş çıkarır.
+  static double moraleMultiplier(int teamMorale) {
+    if (teamMorale >= GameBalance.fullEffectivenessMorale) return 1;
+    final ratio = teamMorale / GameBalance.fullEffectivenessMorale;
+    return GameBalance.minMoraleMultiplier +
+        (1 - GameBalance.minMoraleMultiplier) * ratio;
+  }
+
+  /// Teknik borç ve moralin birleşik verimlilik çarpanı (0.0 - 1.0).
+  ///
+  /// Oyunun kalbi burada: dört kaynak birbirine bağlı. Borçlu ve tükenmiş
+  /// bir ekibin ürettiği gelir hem kasaya daha az girer hem de yatırımcı
+  /// gözünde daha az değerlidir.
+  static double efficiency(GameState state) =>
+      revenueMultiplier(state.techDebt) * moraleMultiplier(state.teamMorale);
+
+  /// Bu hafta kasaya girecek net nakit ($).
+  ///
+  /// Temel gelir + ekip katkısı, verimlilik çarpanı uygulanır, sonra
+  /// maaşlar düşülür. Negatif olabilir — maaşlar çarpandan etkilenmez,
+  /// bordro moralden bağımsız ödenir.
+  static int collectableCash(GameState state) {
+    final gross = state.weeklyRevenue + state.totalTeamRevenue;
+    final afterPenalty = (gross * efficiency(state)).round();
+    return afterPenalty - state.totalSalaries;
+  }
+
+  /// Bu hafta gelirden doğan değerleme büyümesi ($).
+  ///
+  /// Oyunun ana ilerleme motoru. Aksiyonların kendi değerleme etkisi
+  /// buna eklenen ek bir itmedir.
+  static int weeklyValuationGrowth(GameState state) {
+    final gross = state.weeklyRevenue + state.totalTeamRevenue;
+    return (gross * GameBalance.valuationRevenueMultiple * efficiency(state))
+        .round();
+  }
+
+  /// Verilen haftada teknik borcun doğal haftalık artışı (yüzde puanı).
+  ///
+  /// Hafta ilerledikçe hızlanır: kod tabanı büyüdükçe aynı özen daha az
+  /// yetmeye başlar. [GameBalance.maxWeeklyDebtDrift] ile sınırlı, çünkü
+  /// sınırsız artış oyunu belirli bir haftadan sonra kazanılamaz hâle
+  /// getirirdi.
+  static int debtDriftForWeek(int week) {
+    final ramp = (week - 1) ~/ GameBalance.debtDriftRampWeeks;
+    return min(
+      GameBalance.maxWeeklyDebtDrift,
+      GameBalance.weeklyDebtDrift + ramp,
+    );
+  }
+
+  /// Teknik borcun doğal artışı ve yüksek borcun moral cezası.
+  static GameEffect debtPressure(int techDebt, {int week = 1}) {
+    var moralePenalty = 0;
+    if (techDebt >= GameBalance.debtMoralePenaltyThreshold) {
+      moralePenalty = GameBalance.debtMoralePenalty;
+      if (techDebt >= GameBalance.severeDebtThreshold) {
+        moralePenalty *= 2;
+      }
+    }
+    return GameEffect(
+      techDebtDelta: debtDriftForWeek(week),
+      moraleDelta: -moralePenalty,
+    );
+  }
+
+  /// Oyunun bitip bitmediğine karar verir.
+  ///
+  /// Kazanma önce kontrol edilir: aynı hafta hem hedefe ulaşıp hem kasayı
+  /// tüketmek oyuncunun aleyhine yorumlanmaz.
+  static GameState evaluateOutcome(GameState state) {
+    if (!state.isPlaying) return state;
+
+    if (state.valuation >= GameState.winValuation) {
+      return state.copyWith(status: GameStatus.won, clearLossReason: true);
+    }
+    if (state.budget <= 0) {
+      return state.copyWith(
+        status: GameStatus.lost,
+        lossReason: LossReason.bankruptcy,
+      );
+    }
+    if (state.techDebt >= GameState.maxPercent) {
+      return state.copyWith(
+        status: GameStatus.lost,
+        lossReason: LossReason.serverMeltdown,
+      );
+    }
+    if (state.teamMorale <= GameState.minPercent) {
+      return state.copyWith(
+        status: GameStatus.lost,
+        lossReason: LossReason.massResignation,
+      );
+    }
+    // Rakip kontrolü en sonda: aynı hafta ikisi de eşiği geçerse oyuncu
+    // kazanır. Fotofiniş'te seyirciyi değil oyuncuyu memnun et.
+    if (state.rivalValuation >= GameState.winValuation) {
+      return state.copyWith(
+        status: GameStatus.lost,
+        lossReason: LossReason.rivalUnicorn,
+      );
+    }
+    return state;
+  }
+
+  /// Verilen aksiyonun o anki durumda seçilebilir olup olmadığı.
+  ///
+  /// Bütçe yetmiyorsa aksiyon kilitlenir; UI bunu butonu devre dışı
+  /// bırakmak için kullanır.
+  static bool canAfford(GameState state, GameAction action, {Employee? hire}) {
+    final cost = actionCost(action, hire: hire);
+    if (cost <= 0) return true;
+    return state.budget >= cost;
+  }
+
+  /// Aksiyonun tek seferlik nakit maliyeti ($, pozitif sayı).
+  static int actionCost(GameAction action, {Employee? hire}) {
+    if (action.kind == GameActionKind.hire) {
+      return hire == null ? 0 : hiringCost(hire);
+    }
+    final budgetDelta = action.effect.budgetDelta;
+    return budgetDelta < 0 ? -budgetDelta : 0;
+  }
+
+  /// Bir sprint'i (haftayı) simüle eder.
+  ///
+  /// [hire] yalnızca [GameActionKind.hire] aksiyonunda verilir ve zorunludur.
+  /// [random] olay kartı çekilişi için kullanılır; test ederken sabit tohumlu
+  /// bir [Random] verilir.
+  ///
+  /// Oyun bitmişse ya da karar bekleyen bir olay varsa [StateError] atar:
+  /// bunlar çağıran tarafın hatasıdır, sessizce yutulmamalı.
+  static SprintResult playSprint(
+    GameState state,
+    GameAction action, {
+    Employee? hire,
+    Random? random,
+  }) {
+    if (!state.isPlaying) {
+      throw StateError('Oyun bitmiş durumda sprint oynatılamaz.');
+    }
+    if (state.hasPendingEvent) {
+      throw StateError(
+        'Karar bekleyen bir olay kartı var: ${state.pendingEventId}. '
+        'Önce resolveEvent çağrılmalı.',
+      );
+    }
+    if (action.kind == GameActionKind.hire && hire == null) {
+      throw ArgumentError('İşe alım aksiyonu için bir aday verilmeli.');
+    }
+
+    final rng = random ?? Random();
+    var next = state;
+
+    // 1) Aksiyonun etkisi. İşe alımda aksiyonun kendi efekti boştur; onun
+    //    yerine adayın tek seferlik maliyeti bütçeden düşer.
+    final actionEffect = action.kind == GameActionKind.hire
+        ? GameEffect(budgetDelta: -hiringCost(hire!))
+        : action.effect;
+    next = applyEffect(next, actionEffect);
+
+    // 1b) Aksiyon sayacı: görevler ve oyun sonu karnesi bunu okuyor.
+    next = next.copyWith(
+      actionCounts: {
+        ...next.actionCounts,
+        action.id: next.actionCount(action.id) + 1,
+      },
+    );
+
+    // 1c) Aynı aksiyonun üst üste kaç kez oynandığı.
+    final streak = next.lastActionId == action.id ? next.actionStreak + 1 : 1;
+    next = next.copyWith(lastActionId: action.id, actionStreak: streak);
+
+    // 1d) Bu seri bir yankı tetikliyor mu? Tetiklediyse olay ileri bir
+    //     haftaya planlanır; sonucu bu hafta görünmez.
+    final echo = pendingEcho(next);
+    if (echo != null) {
+      next = scheduleEcho(next, echo);
+    }
+
+    // 2) İşe alım: aday ekibe tekil bir kimlikle katılır.
+    Employee? hiredEmployee;
+    if (action.kind == GameActionKind.hire) {
+      hiredEmployee = hire!.copyWith(id: '${hire.id}#w${state.week}');
+      next = next.copyWith(team: [...next.team, hiredEmployee]);
+    }
+
+    // 3) Haftalık nakit akışı. Gelir ve maaşlar işe alım sonrası kadroya
+    //    göre hesaplanır: yeni gelen ilk haftasından itibaren maaş yazar.
+    final revenueCollected = collectableCash(next);
+    next = next.copyWith(budget: next.budget + revenueCollected);
+
+    // 4) Gelirden doğan değerleme büyümesi. Teknik borç ve moral bu
+    //    büyümeyi birlikte ölçekler.
+    final valuationGrowth = weeklyValuationGrowth(next);
+    next = next.copyWith(valuation: next.valuation + valuationGrowth);
+
+    // 5) Ekibin pasif borç/moral etkisi.
+    final teamEffect = next.teamDebtMoraleEffect;
+    next = applyEffect(next, teamEffect);
+
+    // 6) Teknik borcun doğal artışı ve yüksek borç cezası.
+    final debtEffect = debtPressure(next.techDebt, week: next.week);
+    next = applyEffect(next, debtEffect);
+
+    // 7) Rakip de bir hafta çalıştı.
+    final rivalStep = rivalGrowth(next);
+    next = next.copyWith(rivalValuation: next.rivalValuation + rivalStep);
+
+    // 8) Hafta ilerler.
+    next = next.copyWith(week: next.week + 1);
+
+    // 9) Olay kartı çekilişi.
+    final event = rollEvent(next, rng);
+    if (event != null) {
+      next = next.copyWith(pendingEventId: event.id);
+    }
+
+    // 10) Kazanma/kaybetme kontrolü.
+    next = evaluateOutcome(next);
+
+    return SprintResult(
+      previousState: state,
+      state: next,
+      action: action,
+      actionEffect: actionEffect,
+      teamEffect: teamEffect,
+      debtEffect: debtEffect,
+      revenueCollected: revenueCollected,
+      valuationGrowth: valuationGrowth,
+      rivalGrowth: rivalStep,
+      hiredEmployee: hiredEmployee,
+      triggeredEvent: event,
+    );
+  }
+
+  /// Oyuncunun şu an üzerinde çalıştığı görev.
+  ///
+  /// Tamamlanmamış ve haftası gelmiş ilk görev. Hepsi bittiyse `null`.
+  static Objective? currentObjective(GameState state) {
+    for (final objective in kObjectives) {
+      if (state.completedObjectiveIds.contains(objective.id)) continue;
+      if (state.week < objective.minWeek) continue;
+      return objective;
+    }
+    return null;
+  }
+
+  /// Tamamlanan görevleri işaretler.
+  ///
+  /// Bir sprint birden fazla görevi birden bitirebilir (ör. işe alım hem
+  /// kadroyu hem geliri büyütür), bu yüzden liste döner.
+  ///
+  /// Yalnızca o an "açık" olan görev değil, koşulu sağlanan her görev
+  /// tamamlanmış sayılıyor: oyuncu sırası gelmeden bir hedefi zaten
+  /// geçtiyse ona geri dönmesini istemek anlamsız.
+  static ({GameState state, List<Objective> completed}) resolveObjectives(
+    GameState state,
+  ) {
+    final completed = <Objective>[];
+
+    for (final objective in kObjectives) {
+      if (state.completedObjectiveIds.contains(objective.id)) continue;
+      // Haftası gelmemiş hedef tamamlanmış sayılmaz. Aksi hâlde başlangıç
+      // durumunun zaten sağladığı hedefler (ör. borç düşükken "borcu
+      // düşük tut") oyunun ilk karesinde sessizce bitiyordu.
+      if (state.week < objective.minWeek) continue;
+      if (!objective.isCompletedBy(state)) continue;
+      completed.add(objective);
+    }
+
+    if (completed.isEmpty) return (state: state, completed: const []);
+
+    return (
+      state: state.copyWith(
+        completedObjectiveIds: [
+          ...state.completedObjectiveIds,
+          ...completed.map((objective) => objective.id),
+        ],
+      ),
+      completed: completed,
+    );
+  }
+
+  /// Durumun içinde bulunduğu hikâye bölümü.
+  static Chapter chapterOf(GameState state) =>
+      chapterForValuation(state.valuation);
+
+  /// Açılış sahnesi henüz gösterilmemiş bir bölüme girildiyse o bölüm.
+  ///
+  /// `null` ise gösterilecek yeni sahne yok.
+  static Chapter? unseenChapter(GameState state) {
+    final chapter = chapterOf(state);
+    return state.seenChapterIds.contains(chapter.id) ? null : chapter;
+  }
+
+  /// Bölüm sahnesini görülmüş olarak işaretler.
+  static GameState markChapterSeen(GameState state, Chapter chapter) {
+    if (state.seenChapterIds.contains(chapter.id)) return state;
+    return state.copyWith(
+      seenChapterIds: [...state.seenChapterIds, chapter.id],
+    );
+  }
+
+  /// Bu hafta olay kartı çıkacak mı, çıkacaksa hangisi?
+  ///
+  /// Önce görülmemiş kartlar arasından seçer; havuz tükenmişse baştan
+  /// başlar. İlk [GameBalance.eventGraceWeeks] hafta sakin geçer.
+  static EventCard? rollEvent(GameState state, Random random) {
+    // Planlanmış takip olayları rastgele çekilişin önüne geçer ve
+    // bağışıklık penceresine takılmaz: oyuncunun kendi seçiminin sonucu,
+    // şansa bırakılacak bir şey değil.
+    final due = dueScheduledEvent(state);
+    if (due != null) return due;
+
+    if (state.week <= GameBalance.eventGraceWeeks) return null;
+
+    final chance = eventChance(state.techDebt);
+    if (random.nextDouble() >= chance) return null;
+
+    // Havuz duruma göre daralıyor: aynı haftada bile farklı oynayan
+    // oyuncular farklı kartlarla karşılaşıyor.
+    final available = eventCardsFor(state);
+    if (available.isEmpty) return null;
+
+    final unseen = available
+        .where((card) => !state.seenEventIds.contains(card.id))
+        .toList(growable: false);
+    final pool = unseen.isNotEmpty ? unseen : available;
+
+    return pool[random.nextInt(pool.length)];
+  }
+
+  /// Zamanı gelmiş planlanmış olay (varsa).
+  ///
+  /// Birden fazla varsa en erken planlanan önce gelir; aynı hafta iki
+  /// sonucun üst üste binmesi anlatıyı karıştırırdı.
+  static EventCard? dueScheduledEvent(GameState state) {
+    String? bestId;
+    var bestWeek = 1 << 30;
+
+    for (final entry in state.scheduledEvents.entries) {
+      if (entry.value > state.week) continue;
+      if (entry.value < bestWeek) {
+        bestWeek = entry.value;
+        bestId = entry.key;
+      }
+    }
+
+    return bestId == null ? null : eventCardById(bestId);
+  }
+
+  /// Verilen teknik borç seviyesinde olay kartı çıkma olasılığı (0.0 - 1.0).
+  static double eventChance(int techDebt) {
+    var chance = GameBalance.baseEventChance;
+    if (techDebt >= GameBalance.debtRevenuePenaltyThreshold) {
+      chance += GameBalance.highDebtEventBonus;
+    }
+    return min(GameBalance.maxEventChance, chance);
+  }
+
+  /// Durumdaki seriye uyan, henüz kurulmamış ilk yankı.
+  ///
+  /// Aynı yankı iki kez kurulmuyor: işaret bırakıldığı için seri devam
+  /// etse bile bir daha tetiklenmez. Aksi hâlde dördüncü, beşinci
+  /// haftada aynı olay üst üste planlanıyordu.
+  static ActionEcho? pendingEcho(GameState state) {
+    final lastActionId = state.lastActionId;
+    if (lastActionId == null) return null;
+
+    for (final echo in kActionEchoes) {
+      if (state.hasFlag(echo.id)) continue;
+      if (!echo.matches(
+        lastActionId: lastActionId,
+        actionStreak: state.actionStreak,
+        week: state.week,
+      )) {
+        continue;
+      }
+      return echo;
+    }
+    return null;
+  }
+
+  /// Yankıyı ileri bir haftaya planlar ve kurulduğunu işaretler.
+  static GameState scheduleEcho(GameState state, ActionEcho echo) {
+    final setsFlag = echo.setsFlag;
+    return state.copyWith(
+      scheduledEvents: {
+        ...state.scheduledEvents,
+        echo.eventId: state.week + echo.delayWeeks,
+      },
+      storyFlags: [
+        ...state.storyFlags,
+        echo.id,
+        if (setsFlag != null && !state.hasFlag(setsFlag)) setsFlag,
+      ],
+    );
+  }
+
+  /// Rakibin bu haftaki büyümesi (dolar).
+  ///
+  /// Bileşik oran + sabit taban. Oyuncunun ne yaptığına bakmıyor:
+  /// rakip senin hatalarını beklemiyor, kendi işini yapıyor.
+  static int rivalGrowth(GameState state) {
+    final compound = state.rivalValuation * GameBalance.rivalWeeklyGrowth;
+    return compound.round() + GameBalance.rivalWeeklyFlatGrowth;
+  }
+
+  /// Karar bekleyen olay kartını oyuncunun seçimiyle kapatır.
+  ///
+  /// Seçim [card] içinde yoksa ya da durumda bekleyen olay bu kart değilse
+  /// hata atar.
+  static EventResolution resolveEvent(
+    GameState state,
+    EventCard card,
+    EventChoice choice,
+  ) {
+    if (state.pendingEventId != card.id) {
+      throw StateError(
+        'Bekleyen olay "${state.pendingEventId}", "${card.id}" değil.',
+      );
+    }
+    if (card.choiceById(choice.id) == null) {
+      throw ArgumentError(
+        '"${choice.id}" seçeneği "${card.id}" kartına ait değil.',
+      );
+    }
+
+    var next = applyEffect(state, choice.effect);
+
+    // Bu kart planlanmış bir takipse artık beklemiyor.
+    final scheduled = Map<String, int>.from(state.scheduledEvents)
+      ..remove(card.id);
+
+    // Seçim yeni bir takip planlıyorsa sıraya gir.
+    final schedulesId = choice.schedulesEventId;
+    if (schedulesId != null) {
+      scheduled[schedulesId] = state.week + choice.scheduleDelayWeeks;
+    }
+
+    final flag = choice.setsFlag;
+    next = next.copyWith(
+      clearPendingEvent: true,
+      seenEventIds: state.seenEventIds.contains(card.id)
+          ? state.seenEventIds
+          : [...state.seenEventIds, card.id],
+      resolvedCrises: choice.resolvesCrisis
+          ? state.resolvedCrises + 1
+          : state.resolvedCrises,
+      scheduledEvents: scheduled,
+      storyFlags: flag == null || state.hasFlag(flag)
+          ? state.storyFlags
+          : [...state.storyFlags, flag],
+    );
+    next = evaluateOutcome(next);
+
+    return EventResolution(
+      previousState: state,
+      state: next,
+      card: card,
+      choice: choice,
+    );
+  }
+
+  /// Oyuncunun kullanabileceği toplam ipucu hakkı.
+  ///
+  /// Tamamlanan görevler de hak kazandırıyor ama sınırlı sayıda: öğretici
+  /// dönemde danışmana erişimi kolaylaştırmak için, oyunun tamamında
+  /// bedava ipucu dağıtmak için değil.
+  static int totalHintAllowance(GameState state) {
+    final fromObjectives = min(
+      GameBalance.maxObjectiveHints,
+      state.completedObjectiveIds.length,
+    );
+    return GameBalance.freeHintsPerGame +
+        fromObjectives +
+        state.hiredConsultants * GameBalance.hintsPerConsultant;
+  }
+
+  /// Kalan ipucu hakkı (0'ın altına düşmez).
+  static int remainingHints(GameState state) =>
+      max(0, totalHintAllowance(state) - state.usedFreeHints);
+
+  /// Oyuncu şu an ipucu alabilir mi?
+  static bool canUseHint(GameState state) => remainingHints(state) > 0;
+}

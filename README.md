@@ -81,8 +81,8 @@ Testler iki gruba ayrılıyor:
 
 | Komut | Kapsam | Adet |
 | --- | --- | --- |
-| `dart test` | Saf Dart: modeller, statik veri, oyun motoru, ipucu algoritması, kayıt servisi, Riverpod provider'ları | 267 |
-| `flutter test` | Yukarıdakilerin hepsi + widget testleri | 304 |
+| `dart test` | Saf Dart: modeller, statik veri, oyun motoru, ipucu algoritması, kayıt servisi, Riverpod provider'ları | 297 |
+| `flutter test` | Yukarıdakilerin hepsi + widget testleri | 334 |
 
 Model, motor, servis ve **provider** katmanlarının hiçbiri Flutter'a bağımlı
 değil, bu yüzden oyunun bütün mantığı motor başlatılmadan koşuyor — CI'da
@@ -189,7 +189,10 @@ Bütün ayar düğmeleri tek dosyada: `lib/data/game_balance.dart`.
 | Karakter repliği | 86 (4 karakter × 8 durum) |
 | Haftalık aksiyon | 5 |
 | İşe alım seçeneği | 4 (Junior, Mid, Senior, DevOps) |
-| Olay kartı | 17 (48 seçenek) — 3'ü zincirin devamı |
+| Olay kartı | **31** — 23'ü rastgele havuzda, 8'i zincir/yankı devamı |
+| Olay seçeneği | 86 |
+| Başlangıç senaryosu | 3 (Garaj, Yatırım Almış, Devralınan Kod) |
+| Aksiyon yankısı | 4 |
 | Yönlendirme hedefi | 12, her biri bir karaktere bağlı |
 | Hedef simülasyonu | 56 terminal satırı (12 sahne) |
 | Bölüm | 4 (Garaj, Tohum, Büyüme, Ölçek) |

@@ -43,6 +43,12 @@ class OfficeScreen extends ConsumerWidget {
         if (!state.isPlaying)
           GameOverCard(state: state)
         else ...[
+          // Ofis sahnesi: bütün sayıların tek bakışta görünen hâli.
+          // Metriklerin hemen altında duruyor ki oyuncu rakamla
+          // görüntüyü yan yana okusun.
+          OfficeScene(state: state),
+          const SizedBox(height: AppDimens.gapLg),
+
           // Durum yorumu: o anki duruma en uygun karakter konuşuyor.
           _StatusComment(state: state, characters: content.characters),
           const SizedBox(height: AppDimens.gapLg),

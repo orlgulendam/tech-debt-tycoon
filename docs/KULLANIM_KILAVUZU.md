@@ -10,9 +10,27 @@ o kararın bedelini sen ödüyorsun. Hedef: şirket değerlemesini
 
 | | |
 | --- | --- |
-| **Kazanma** | Değerleme 1.000.000$'a ulaşır (Unicorn 🦄) |
+| **Kazanma** | Değerleme 1.000.000$'a **rakipten önce** ulaşır (Unicorn 🦄) |
 | **Süre** | Dengeli oynarsan ortalama **27 hafta** |
-| **Kaybetme** | Üç yoldan biri (aşağıda) |
+| **Kaybetme** | Dört yoldan biri (aşağıda) |
+
+### Rakip: Scaleflow
+
+Aynı pazarda, altı ay önce kurulmuş bir şirket var ve arka planda o da
+büyüyor. **1.000.000$'a senden önce ulaşırsa kaybedersin.**
+
+Rakip senin ne yaptığına bakmıyor; kendi işini yapıyor ve büyümesi
+bileşik — her hafta biraz daha hızlanıyor. Ofis ekranının en üstündeki
+değerleme çubuğunda bir işaret olarak duruyor: işaret senin yeşil
+çubuğunun önündeyse geridesin ve kırmızı yanar.
+
+Bu oyundaki tek zaman baskısı. Onsuz "yavaş ama risksiz" oynamak her
+zaman kazanıyordu — ölçtük, **%100**. Gerçek bir girişimde de yavaşlık
+bedava değildir.
+
+Birkaç olay kartı rakibe doğrudan dokunuyor: ekibinle açık konuşmak
+onların transfer girişimini boşa çıkarıyor, basına abartılı konuşmak
+rakibi harekete geçiriyor.
 
 Oyun tamamen çevrimdışı çalışır, internet istemez ve ilerlemeni
 otomatik kaydeder. Uygulamayı kapatıp açtığında kaldığın haftadan devam
@@ -74,6 +92,45 @@ Ekibin hâli. Bir ölüm koşulundan çok bir **verimlilik vergisi**:
 
 > **Net Nakit Akışı** satırı en çok gözden kaçan sayıdır: gelir eksi
 > maaşlar. Negatifse her hafta para kaybediyorsun demektir.
+
+---
+
+## 3.5. Nereden başlıyorsun?
+
+Yeni oyuna başlarken üç senaryodan birini seçiyorsun. Seçim oyunu
+baştan değiştiriyor: ilk beş haftada sorduğun soru farklı oluyor.
+
+| Senaryo | Başlangıç | İlk sorun |
+| --- | --- | --- |
+| **Garaj** | 15.000$ · %10 borç · ekip yok | Nasıl büyümeye başlarım? |
+| **Yatırım Almış** | 55.000$ · %15 borç · 1 kişi · rakip önde | Bu parayı ne kadar hızlı harcamalıyım? |
+| **Devralınan Kod** | 25.000$ · **%45 borç** · 2 kişi · 4.500$ gelir | Bu borcu nasıl ödeyeceğim? |
+
+Üçü de kazanılabilir ve hiçbiri "kolay mod" değil — binlerce simülasyonla
+ölçüldü. Garaj temel denge (%94 kazanma), Yatırım daha hızlı ama rakip
+gerçek bir tehdit (%76), Devralınan Kod borçla boğuşuyor (%89).
+
+Oyunu bitirdikten sonra **"Yeniden Dene"** dediğinde yine senaryo
+seçimi açılır. Beşinci kez aynı açılışla başlamak kimseyi geri
+getirmiyor.
+
+---
+
+## 3.6. Ofis sahnesi
+
+Ofis ekranının üstünde şirketinin görüntüsü var ve bu görüntü süs
+değil — bütün sayıların tek bakışta okunan hâli:
+
+| Gördüğün | Anlamı |
+| --- | --- |
+| **Masa sayısı** | Kadron (5'ten fazlaysa fazlası `+N` olarak yazılı) |
+| **Ekran rengi** | Teknik borç: yeşil terminal → sarı uyarı → kırmızı |
+| **Sunucu rafı ışıkları** | Borç yükseldikçe kırmızıya döner; %80'i geçince raftan duman çıkar |
+| **Oturuş** | Moral düştükçe omuzlar düşer |
+| **Yerdeki kahve bardakları** | Moral %60'ın altına indiğinde birikmeye başlar |
+| **Penceredeki bina** | Scaleflow. Sen büyüdükçe kısalır; o öne geçtiğinde kırmızıya döner |
+
+Mavi olan sensin.
 
 ---
 
@@ -188,6 +245,39 @@ olanlardır.
 Örnek: *Cuma 17:55'te deploy baskısı.* Hemen çıkarsan gelir ve değerleme
 kazanırsın ama teknik borç ve moral bedelini ödersin. Pazartesiye
 ertelersen daha az kazanır, krizi çözmüş olursun.
+
+### Her oyunda aynı kartlar gelmiyor
+
+Havuzda 23 rastgele kart var ve hepsi her oyunda çıkmıyor. Kartlar
+**durumuna bağlı**: nöbet sırası tartışması ancak ekip büyüdüğünde
+çıkar, "baştan yazalım" teklifi ancak teknik borç yükseldiğinde gelir,
+geçilen güvenlik denetimi ancak açığı zamanında kapattıysan görünür.
+
+Yani tek başına ve borçsuz ilerleyen oyuncuyla kalabalık ve borçlu
+ilerleyen oyuncu **farklı kartlar görüyor**.
+
+### Verdiğin karar haftalar sonra geri dönüyor
+
+İki tür gecikmeli sonuç var.
+
+**Olay zincirleri.** Bir seçim iz bırakır, sonucu sonra gelir. Güvenlik
+açığını örtbas edersen birkaç hafta sonra ifşa edilirsin. Zeynep'e zam
+yapıp sorununu çözmezsen istifa eder.
+
+**Aksiyon yankıları.** Aynı haftalık kararı üst üste vermek de iz
+bırakır:
+
+| Kalıp | Birkaç hafta sonra |
+| --- | --- |
+| 2× Hızlı Feature Çıkar | Prod'da ödeme bug'ı |
+| 3× Temiz Kod & Test Yaz | Test altyapısı oturur (ödül) |
+| 3× Refactoring Sprinti | Yatırımcı "ne çıkardınız" diye arar |
+| 2× Ekip Motivasyonu | İyilik beklentiye dönüşür |
+
+İlk seferinde haberin olmaz — bu kasıtlı, çünkü önceden söylense yine
+kartın altındaki yeşil/kırmızı satırlara bakıp karar verirdin. Bir kez
+yaşadıktan sonra kartta uyarı çıkar: *"Bunu 2 hafta üst üste oynadın.
+Nasıl bittiğini biliyorsun."* Ondan sonrası bilinçli tercih.
 
 ---
 

@@ -724,8 +724,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ChapterSheet), findsOneWidget);
-      expect(find.text(kChapters.first.name), findsOneWidget);
-      expect(find.text(kChapters.first.tagline), findsOneWidget);
+      // İlk bölümü senaryo anlatıyor; varsayılan kayıt Garaj'dan
+      // başlıyor.
+      expect(find.text(kDefaultScenario.name), findsOneWidget);
+      expect(find.text(kDefaultScenario.tagline), findsOneWidget);
 
       await tester.tap(find.text(strings[StringKey.chapterContinueButton]));
       await tester.pumpAndSettle();
@@ -733,6 +735,25 @@ void main() {
       expect(find.byType(ChapterSheet), findsNothing);
       // Görüldüğü kaydedilmeli: bir daha açılmamalı.
       expect(storage.loadGameState()!.seenChapterIds, contains('garage'));
+    });
+
+    testWidgets('ilk bölüm sahnesini senaryo anlatır', (tester) async {
+      // Devralınan kod tabanıyla başlayan oyuncuya "bir oda, bir fikir"
+      // demek yalan olurdu. Bu sahneyi iki ayrı ekran açabiliyor;
+      // karar sayfanın kendisinde olduğu için ikisi de doğru anlatıyor.
+      useTallPhone(tester);
+      final legacy = scenarioById('legacy')!;
+      final storage = InMemoryStorageService(
+        onboardingCompleted: true,
+        gameState: GameState.fromScenario(legacy),
+      );
+      await tester.pumpWidget(app(storage));
+      await tester.pumpAndSettle();
+
+      expect(find.text(legacy.name), findsOneWidget);
+      expect(find.text(legacy.tagline), findsOneWidget);
+      expect(find.text(legacy.openingLine), findsOneWidget);
+      expect(find.text(kChapters.first.introLine), findsNothing);
     });
 
     testWidgets('görülmüş bölüm sahnesi tekrar açılmaz', (tester) async {

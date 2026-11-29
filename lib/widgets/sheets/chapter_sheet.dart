@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/game_content.dart';
 import '../../l10n/l10n.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
@@ -16,32 +17,31 @@ import 'sheet_scaffold.dart';
 ///
 /// Sahne bölüm başına bir kez gösteriliyor; görüldüğü kayda yazılıyor.
 class ChapterSheet extends ConsumerWidget {
-  const ChapterSheet({
-    required this.chapter,
-    super.key,
-    this.openingLine,
-    this.openingSpeakerId,
-  });
+  const ChapterSheet({required this.chapter, super.key});
 
   /// Açılışı gösterilecek bölüm.
   final Chapter chapter;
-
-  /// Bölümün kendi repliği yerine gösterilecek metin.
-  ///
-  /// İlk bölümde senaryonun açılış repliği buraya geliyor: devralınan
-  /// bir kod tabanıyla başlayan oyuncuya "bir oda, bir fikir" demek
-  /// yalan olurdu.
-  final String? openingLine;
-
-  /// Açılış repliğini söyleyen karakter; verilmezse bölümünki konuşur.
-  final String? openingSpeakerId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
     final characters = ref.watch(contentProvider).characters;
     final textTheme = Theme.of(context).textTheme;
-    final speakerId = openingSpeakerId ?? chapter.introSpeakerId;
+
+    // İlk bölümü senaryo anlatıyor: devralınan bir kod tabanıyla
+    // başlayan oyuncuya "bir oda, bir fikir" demek yalan olurdu.
+    //
+    // Bu karar kasıtlı olarak burada veriliyor, çağıranlarda değil.
+    // İki ayrı ekran bu sayfayı açıyor ve biri senaryoyu geçmeyi
+    // unuttuğunda hata sessizce geri geliyordu.
+    final scenario = chapter.id == kChapters.first.id
+        ? scenarioById(ref.watch(gameControllerProvider).scenarioId)
+        : null;
+
+    final name = scenario?.name ?? chapter.name;
+    final tagline = scenario?.tagline ?? chapter.tagline;
+    final line = scenario?.openingLine ?? chapter.introLine;
+    final speakerId = scenario?.speakerId ?? chapter.introSpeakerId;
     final accent = AppColors.forCharacter(speakerId);
 
     return SheetScaffold(
@@ -72,18 +72,18 @@ class ChapterSheet extends ConsumerWidget {
               ),
               const SizedBox(height: AppDimens.gapXs),
               Text(
-                chapter.name,
+                name,
                 style: textTheme.headlineSmall?.copyWith(color: accent),
               ),
               const SizedBox(height: AppDimens.gapXs),
-              Text(chapter.tagline, style: textTheme.bodyMedium),
+              Text(tagline, style: textTheme.bodyMedium),
             ],
           ),
         ),
         const SizedBox(height: AppDimens.gapLg),
         CharacterBubble(
-          character: _speaker(characters),
-          line: openingLine ?? chapter.introLine,
+          character: _speaker(characters, speakerId),
+          line: line,
           accentColor: accent,
         ),
         const SizedBox(height: AppDimens.gapSm),
@@ -91,8 +91,7 @@ class ChapterSheet extends ConsumerWidget {
     );
   }
 
-  Character? _speaker(List<Character> characters) {
-    final id = openingSpeakerId ?? chapter.introSpeakerId;
+  Character? _speaker(List<Character> characters, String id) {
     for (final character in characters) {
       if (character.id == id) return character;
     }
@@ -105,18 +104,9 @@ class ChapterSheet extends ConsumerWidget {
 /// Çift açılmaya karşı koruma çağıranda: hem kabuk hem aksiyon akışı
 /// sahneyi göstermeden önce bölümü "görüldü" olarak işaretliyor, bu
 /// yüzden ikinci çağıran ortada gösterilecek bölüm bulamıyor.
-Future<void> showChapterSheet(
-  BuildContext context,
-  Chapter chapter, {
-  String? openingLine,
-  String? openingSpeakerId,
-}) {
+Future<void> showChapterSheet(BuildContext context, Chapter chapter) {
   return showAppSheet<void>(
     context: context,
-    builder: (context) => ChapterSheet(
-      chapter: chapter,
-      openingLine: openingLine,
-      openingSpeakerId: openingSpeakerId,
-    ),
+    builder: (context) => ChapterSheet(chapter: chapter),
   );
 }

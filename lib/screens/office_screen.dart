@@ -223,18 +223,7 @@ class OfficeScreen extends ConsumerWidget {
     if (chapter == null) return;
 
     controller.markChapterSeen(chapter);
-
-    // İlk bölümün açılış repliği senaryodan geliyor: devralınan bir kod
-    // tabanıyla başlayan oyuncuya "bir oda, bir fikir" demek yalan olur.
-    final scenario = scenarioById(ref.read(gameControllerProvider).scenarioId);
-    final isOpening = chapter.id == kChapters.first.id && scenario != null;
-
-    await showChapterSheet(
-      context,
-      chapter,
-      openingLine: isOpening ? scenario.openingLine : null,
-      openingSpeakerId: isOpening ? scenario.speakerId : null,
-    );
+    await showChapterSheet(context, chapter);
   }
 }
 

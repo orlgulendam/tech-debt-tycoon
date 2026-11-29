@@ -6,8 +6,6 @@
 library;
 
 import '../models/models.dart';
-import '../models/event_choice.dart';
-import '../models/game_effect.dart';
 
 /// Oyundaki bütün olay kartları.
 const List<EventCard> kEventCards = [

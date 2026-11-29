@@ -38,6 +38,11 @@ enum StringKey {
   officeActionsSectionTitle,
   officeNextWeek,
   officeUnicornProgress,
+  officeRivalLabel,
+  officeRivalAhead,
+  officeRivalBehind,
+  officeRivalGap,
+  sprintRivalGrowth,
   officeAdvisorSectionTitle,
 
   // --- İpucu / danışman ---
@@ -160,6 +165,7 @@ enum StringKey {
   lossReasonBankruptcy,
   lossReasonServerMeltdown,
   lossReasonMassResignation,
+  lossReasonRivalUnicorn,
   gameOverWeeksLabel,
   gameOverValuationLabel,
   gameOverCrisesLabel,
@@ -178,6 +184,7 @@ enum StringKey {
   ctoNoteLostBankruptcy,
   ctoNoteLostMeltdown,
   ctoNoteLostResignation,
+  ctoNoteLostRival,
 
   // --- Onboarding ---
   onboardingSkip,

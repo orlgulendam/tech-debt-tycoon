@@ -214,5 +214,6 @@ class _Result {
     LossReason.bankruptcy => 'iflas',
     LossReason.serverMeltdown => 'borç',
     LossReason.massResignation => 'moral',
+    LossReason.rivalUnicorn => 'rakip',
   };
 }

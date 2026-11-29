@@ -176,6 +176,7 @@ class ScoreCard extends ConsumerWidget {
     LossReason.bankruptcy => StringKey.lossReasonBankruptcy,
     LossReason.serverMeltdown => StringKey.lossReasonServerMeltdown,
     LossReason.massResignation => StringKey.lossReasonMassResignation,
+    LossReason.rivalUnicorn => StringKey.lossReasonRivalUnicorn,
     null => StringKey.gameOverLostTitle,
   };
 }

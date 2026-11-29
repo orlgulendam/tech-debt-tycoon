@@ -31,6 +31,7 @@ abstract final class GameEngine {
           valuation: max(0, state.valuation + effect.valuationDelta),
           techDebt: state.techDebt + effect.techDebtDelta,
           teamMorale: state.teamMorale + effect.moraleDelta,
+          rivalValuation: max(0, state.rivalValuation + effect.rivalDelta),
         )
         .clamped();
   }
@@ -145,6 +146,14 @@ abstract final class GameEngine {
         lossReason: LossReason.massResignation,
       );
     }
+    // Rakip kontrolü en sonda: aynı hafta ikisi de eşiği geçerse oyuncu
+    // kazanır. Fotofiniş'te seyirciyi değil oyuncuyu memnun et.
+    if (state.rivalValuation >= GameState.winValuation) {
+      return state.copyWith(
+        status: GameStatus.lost,
+        lossReason: LossReason.rivalUnicorn,
+      );
+    }
     return state;
   }
 
@@ -237,16 +246,20 @@ abstract final class GameEngine {
     final debtEffect = debtPressure(next.techDebt, week: next.week);
     next = applyEffect(next, debtEffect);
 
-    // 7) Hafta ilerler.
+    // 7) Rakip de bir hafta çalıştı.
+    final rivalStep = rivalGrowth(next);
+    next = next.copyWith(rivalValuation: next.rivalValuation + rivalStep);
+
+    // 8) Hafta ilerler.
     next = next.copyWith(week: next.week + 1);
 
-    // 8) Olay kartı çekilişi.
+    // 9) Olay kartı çekilişi.
     final event = rollEvent(next, rng);
     if (event != null) {
       next = next.copyWith(pendingEventId: event.id);
     }
 
-    // 9) Kazanma/kaybetme kontrolü.
+    // 10) Kazanma/kaybetme kontrolü.
     next = evaluateOutcome(next);
 
     return SprintResult(
@@ -258,6 +271,7 @@ abstract final class GameEngine {
       debtEffect: debtEffect,
       revenueCollected: revenueCollected,
       valuationGrowth: valuationGrowth,
+      rivalGrowth: rivalStep,
       hiredEmployee: hiredEmployee,
       triggeredEvent: event,
     );
@@ -384,6 +398,15 @@ abstract final class GameEngine {
       chance += GameBalance.highDebtEventBonus;
     }
     return min(GameBalance.maxEventChance, chance);
+  }
+
+  /// Rakibin bu haftaki büyümesi (dolar).
+  ///
+  /// Bileşik oran + sabit taban. Oyuncunun ne yaptığına bakmıyor:
+  /// rakip senin hatalarını beklemiyor, kendi işini yapıyor.
+  static int rivalGrowth(GameState state) {
+    final compound = state.rivalValuation * GameBalance.rivalWeeklyGrowth;
+    return compound.round() + GameBalance.rivalWeeklyFlatGrowth;
   }
 
   /// Karar bekleyen olay kartını oyuncunun seçimiyle kapatır.

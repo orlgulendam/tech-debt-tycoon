@@ -35,6 +35,11 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.officeActionsSectionTitle: 'Sprint Aksiyonları',
   StringKey.officeNextWeek: 'Sprint\'i Kapat',
   StringKey.officeUnicornProgress: 'Unicorn\'a kalan: {remaining}',
+  StringKey.officeRivalLabel: 'Rakip',
+  StringKey.officeRivalAhead: 'Rakip önde',
+  StringKey.officeRivalBehind: 'Öndesin',
+  StringKey.officeRivalGap: '{gap} fark',
+  StringKey.sprintRivalGrowth: 'Rakibin büyümesi',
   StringKey.officeAdvisorSectionTitle: 'Danışman',
 
   // --- İpucu / danışman ---
@@ -189,6 +194,9 @@ const Map<StringKey, String> kStringsTr = {
       'Teknik borç %100. Sunucular yandı, loglar bile kaçtı.',
   StringKey.lossReasonMassResignation:
       'Moral sıfır. Ekip toplu istifa etti; Slack\'te sadece sen kaldın.',
+  StringKey.lossReasonRivalUnicorn:
+      'Rakip önce unicorn oldu. Yatırımcılar telefonu açmıyor, '
+      'ekibin LinkedIn\'i güncelliyor.',
   StringKey.gameOverWeeksLabel: 'Dayanılan hafta',
   StringKey.gameOverValuationLabel: 'Final değerleme',
   StringKey.gameOverCrisesLabel: 'Çözülen kriz',
@@ -221,6 +229,9 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.ctoNoteLostResignation:
       'Ekip gitti. Kod kaldı, ürün kaldı, onu çalıştıracak kimse kalmadı. '
       'İnsanlar istifa ettiğinde şirketten değil yöneticiden istifa eder.',
+  StringKey.ctoNoteLostRival:
+      'Rakip önce vardı. Senin kodun muhtemelen daha temizdi — ama pazar '
+      'temiz kodu değil, önce çıkanı ödüllendiriyor. Hız da bir kalite.',
 
   // --- Onboarding ---
   StringKey.onboardingSkip: 'Atla',

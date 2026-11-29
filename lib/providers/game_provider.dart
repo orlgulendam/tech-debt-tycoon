@@ -189,6 +189,7 @@ class GameController extends Notifier<GameState> {
       LossReason.bankruptcy => CtoNoteKeys.lostBankruptcy,
       LossReason.serverMeltdown => CtoNoteKeys.lostMeltdown,
       LossReason.massResignation => CtoNoteKeys.lostResignation,
+      LossReason.rivalUnicorn => CtoNoteKeys.lostRival,
       null => CtoNoteKeys.lostBankruptcy,
     };
   }
@@ -205,6 +206,7 @@ abstract final class CtoNoteKeys {
   static const String lostBankruptcy = 'lost_bankruptcy';
   static const String lostMeltdown = 'lost_meltdown';
   static const String lostResignation = 'lost_resignation';
+  static const String lostRival = 'lost_rival';
 }
 
 /// Oyuncunun üzerinde çalıştığı görev.

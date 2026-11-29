@@ -904,6 +904,95 @@ void main() {
     });
   });
 
+  group('rakip şirket', () {
+    test('her sprint sonunda rakip büyür', () {
+      final before = GameState.newGame();
+      final result = GameEngine.playSprint(
+        before,
+        kCleanCodeAction,
+        random: Random(1),
+      );
+
+      expect(result.state.rivalValuation, greaterThan(before.rivalValuation));
+      expect(
+        result.rivalGrowth,
+        result.state.rivalValuation - before.rivalValuation,
+      );
+    });
+
+    test('büyüme bileşik: değerleme büyüdükçe haftalık artış da büyür', () {
+      final small = GameState.newGame();
+      final big = small.copyWith(rivalValuation: 500000);
+
+      expect(
+        GameEngine.rivalGrowth(big),
+        greaterThan(GameEngine.rivalGrowth(small)),
+      );
+    });
+
+    test('rakip eşiğe ulaşırsa oyun kaybedilir', () {
+      final state = GameState.newGame().copyWith(
+        rivalValuation: GameState.winValuation,
+      );
+
+      final outcome = GameEngine.evaluateOutcome(state);
+
+      expect(outcome.status, GameStatus.lost);
+      expect(outcome.lossReason, LossReason.rivalUnicorn);
+    });
+
+    test('aynı hafta ikisi de eşiği geçerse oyuncu kazanır', () {
+      // Fotofiniş oyuncunun lehine çözülmeli; aksi hâlde kazandığını
+      // gördüğü hafta kaybetmiş oluyor.
+      final state = GameState.newGame().copyWith(
+        valuation: GameState.winValuation,
+        rivalValuation: GameState.winValuation,
+      );
+
+      expect(GameEngine.evaluateOutcome(state).status, GameStatus.won);
+    });
+
+    test('olay seçeneği rakibi yavaşlatabilir', () {
+      final state = GameState.newGame();
+      final slowed = GameEngine.applyEffect(
+        state,
+        const GameEffect(rivalDelta: -20000),
+      );
+
+      expect(slowed.rivalValuation, state.rivalValuation - 20000);
+    });
+
+    test('rakip değerlemesi negatife düşmez', () {
+      final state = GameState.newGame();
+      final crushed = GameEngine.applyEffect(
+        state,
+        const GameEffect(rivalDelta: -999999),
+      );
+
+      expect(crushed.rivalValuation, 0);
+    });
+
+    test('hiç aksiyon almayan oyuncu er ya da geç rakibe kaybeder', () {
+      // Oyunun yeni zaman baskısı: bir şey yapmamak da bir karardır ve
+      // bedeli var. Temiz kod ucuz ve risksiz; yine de yetmemeli.
+      var state = GameState.newGame();
+      for (var i = 0; i < 60 && state.isPlaying; i++) {
+        if (state.hasPendingEvent) {
+          // Olayları yok say: bekleyen kart sprint'i engelliyor.
+          state = state.copyWith(clearPendingEvent: true);
+          continue;
+        }
+        state = GameEngine.playSprint(
+          state,
+          kCleanCodeAction,
+          random: Random(7),
+        ).state;
+      }
+
+      expect(state.status, GameStatus.lost);
+    });
+  });
+
   group('uzun oyun dayanıklılığı', () {
     test('200 hafta boyunca durum hiçbir zaman geçersiz olmaz', () {
       // Rastgele aksiyonlarla uzun bir oyun koştur: yüzdeler aralık dışına

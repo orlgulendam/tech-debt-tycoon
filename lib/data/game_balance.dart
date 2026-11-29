@@ -81,6 +81,25 @@ abstract final class GameBalance {
   /// yalan söylemez.
   static const double minMoraleMultiplier = 0.55;
 
+  // --- Rakip şirket -----------------------------------------------------
+
+  /// Rakibin haftalık büyüme oranı.
+  ///
+  /// Bileşik: her hafta kendi değerlemesinin bu kadarını ekliyor. Oyunun
+  /// tek zaman baskısı bu. Oran, rakibin yaklaşık 38. haftada unicorn
+  /// olacağı şekilde ayarlandı: dengeli oynayan (medyan 27 hafta) rahat
+  /// yetişiyor, "risksiz ama yavaş" oynayan yetişemiyor.
+  static const double rivalWeeklyGrowth = 0.079;
+
+  /// Rakibin haftalık büyümesine eklenen taban tutar (dolar).
+  ///
+  /// Sadece bileşik oran olsaydı ilk haftalarda rakip neredeyse hiç
+  /// kıpırdamıyor, yarış geç fark ediliyordu.
+  static const int rivalWeeklyFlatGrowth = 1500;
+
+  /// Rakip bu orana ulaşınca oyuncu uyarılır (0.0 - 1.0).
+  static const double rivalWarningProgress = 0.7;
+
   // --- Olay kartları ----------------------------------------------------
 
   /// Bir haftanın sonunda olay kartı çıkma temel olasılığı (0.0 - 1.0).

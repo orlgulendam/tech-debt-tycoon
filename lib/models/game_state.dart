@@ -24,6 +24,9 @@ enum LossReason {
 
   /// Ekip morali %0'a düştü; toplu istifa.
   massResignation,
+
+  /// Rakip şirket önce unicorn oldu; yatırımcılar oraya gitti.
+  rivalUnicorn,
 }
 
 /// Oyunun bütün değişken durumunu tutan değişmez (immutable) kök model.
@@ -38,6 +41,7 @@ class GameState {
     required this.weeklyRevenue,
     required this.techDebt,
     required this.teamMorale,
+    this.rivalValuation = initialRivalValuation,
     this.status = GameStatus.playing,
     this.lossReason,
     this.resolvedCrises = 0,
@@ -75,6 +79,12 @@ class GameState {
   /// Kazanmak için gerekli değerleme ($) — Unicorn eşiği.
   static const int winValuation = 1000000;
 
+  /// Rakip şirketin başlangıç değerlemesi ($).
+  ///
+  /// Seninkinden yüksek: oyun "önde başlayıp korumaya" değil,
+  /// "geriden gelip geçmeye" kuruluyor.
+  static const int initialRivalValuation = 70000;
+
   /// Yüzde cinsinden ölçeklerin alt ve üst sınırı.
   static const int minPercent = 0;
   static const int maxPercent = 100;
@@ -106,11 +116,12 @@ class GameState {
   /// * 3 — hikâye katmanı: `storyFlags`, `scheduledEvents`,
   ///   `seenChapterIds`.
   /// * 4 — görev katmanı: `actionCounts`, `completedObjectiveIds`.
+  /// * 5 — rakip şirket: `rivalValuation`.
   ///
   /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
   /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
   /// okunur.
-  static const int schemaVersion = 4;
+  static const int schemaVersion = 5;
 
   // --- Durum alanları ----------------------------------------------------
 
@@ -131,6 +142,13 @@ class GameState {
 
   /// Ekip morali (%, 0-100). 0'a düşerse toplu istifa.
   final int teamMorale;
+
+  /// Rakip şirketin değerlemesi ($).
+  ///
+  /// Her hafta kendi başına büyüyor. [winValuation]'a senden önce
+  /// ulaşırsa oyun kaybedilir. Oyundaki tek zaman baskısı bu: onsuz
+  /// "yavaş ama risksiz" oynamanın hiçbir bedeli yok.
+  final int rivalValuation;
 
   /// Oyunun genel durumu (devam/kazandı/kaybetti).
   final GameStatus status;
@@ -216,6 +234,16 @@ class GameState {
   double get unicornProgress =>
       (valuation / winValuation).clamp(0.0, 1.0).toDouble();
 
+  /// Rakibin unicorn hedefine ilerlemesi (0.0 - 1.0 arası).
+  double get rivalProgress =>
+      (rivalValuation / winValuation).clamp(0.0, 1.0).toDouble();
+
+  /// Rakip önde mi?
+  bool get isBehindRival => rivalValuation > valuation;
+
+  /// Rakiple arandaki fark ($). Pozitifse öndesin.
+  int get rivalGap => valuation - rivalValuation;
+
   /// Teknik borç tehlikeli seviyede mi?
   bool get isTechDebtCritical => techDebt >= highTechDebtThreshold;
 
@@ -274,6 +302,7 @@ class GameState {
     int? weeklyRevenue,
     int? techDebt,
     int? teamMorale,
+    int? rivalValuation,
     GameStatus? status,
     LossReason? lossReason,
     bool clearLossReason = false,
@@ -296,6 +325,7 @@ class GameState {
     weeklyRevenue: weeklyRevenue ?? this.weeklyRevenue,
     techDebt: techDebt ?? this.techDebt,
     teamMorale: teamMorale ?? this.teamMorale,
+    rivalValuation: rivalValuation ?? this.rivalValuation,
     status: status ?? this.status,
     lossReason: clearLossReason ? null : (lossReason ?? this.lossReason),
     resolvedCrises: resolvedCrises ?? this.resolvedCrises,
@@ -321,6 +351,7 @@ class GameState {
     'weeklyRevenue': weeklyRevenue,
     'techDebt': techDebt,
     'teamMorale': teamMorale,
+    'rivalValuation': rivalValuation,
     'status': status.name,
     'lossReason': lossReason?.name,
     'resolvedCrises': resolvedCrises,
@@ -354,6 +385,10 @@ class GameState {
       ),
       techDebt: readInt(json['techDebt'], fallback: initialTechDebt),
       teamMorale: readInt(json['teamMorale'], fallback: initialTeamMorale),
+      rivalValuation: readInt(
+        json['rivalValuation'],
+        fallback: initialRivalValuation,
+      ),
       status: enumFromName(
         GameStatus.values,
         json['status'],
@@ -412,6 +447,7 @@ class GameState {
       other.weeklyRevenue == weeklyRevenue &&
       other.techDebt == techDebt &&
       other.teamMorale == teamMorale &&
+      other.rivalValuation == rivalValuation &&
       other.status == status &&
       other.lossReason == lossReason &&
       other.resolvedCrises == resolvedCrises &&
@@ -434,6 +470,7 @@ class GameState {
     weeklyRevenue,
     techDebt,
     teamMorale,
+    rivalValuation,
     status,
     lossReason,
     resolvedCrises,
@@ -452,5 +489,6 @@ class GameState {
   @override
   String toString() =>
       'GameState(hafta: $week, bütçe: $budget\$, değerleme: $valuation\$, '
-      'borç: $techDebt%, moral: $teamMorale%, durum: ${status.name})';
+      'borç: $techDebt%, moral: $teamMorale%, rakip: $rivalValuation\$, '
+      'durum: ${status.name})';
 }

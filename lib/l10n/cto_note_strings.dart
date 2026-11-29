@@ -14,5 +14,6 @@ StringKey? ctoNoteStringKey(String noteKey) => switch (noteKey) {
   'lost_bankruptcy' => StringKey.ctoNoteLostBankruptcy,
   'lost_meltdown' => StringKey.ctoNoteLostMeltdown,
   'lost_resignation' => StringKey.ctoNoteLostResignation,
+  'lost_rival' => StringKey.ctoNoteLostRival,
   _ => null,
 };

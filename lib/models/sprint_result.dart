@@ -20,6 +20,7 @@ class SprintResult {
     required this.debtEffect,
     required this.revenueCollected,
     required this.valuationGrowth,
+    required this.rivalGrowth,
     this.hiredEmployee,
     this.triggeredEvent,
   });
@@ -52,6 +53,13 @@ class SprintResult {
   /// Aksiyonun kendi değerleme etkisinden ayrı tutulur ki UI "gelirin
   /// getirdiği" ile "aksiyonun getirdiği" değerlemeyi ayrı gösterebilsin.
   final int valuationGrowth;
+
+  /// Rakibin bu hafta büyüdüğü tutar (dolar).
+  ///
+  /// Hafta özetinde ayrı bir satır olarak görünüyor: oyuncu kendi
+  /// kazancını rakibinkiyle yan yana görmeden yarışta olduğunu
+  /// hissetmiyor.
+  final int rivalGrowth;
 
   /// İşe alım yapıldıysa ekibe katılan çalışan.
   final Employee? hiredEmployee;

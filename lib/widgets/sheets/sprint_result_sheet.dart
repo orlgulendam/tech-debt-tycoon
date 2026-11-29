@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/game_content.dart';
 import '../../l10n/l10n.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
@@ -86,6 +87,16 @@ class _SprintResultSheetState extends ConsumerState<SprintResultSheet> {
           color: AppColors.textSecondary,
           trailing: EffectSummary(result.debtEffect),
         ),
+      // Rakip her hafta görünüyor. Yarışta olduğunu hatırlatmanın en
+      // ucuz yolu, onun kazancını seninkinin hemen altına koymak.
+      _ResultRow(
+        label: '${strings[StringKey.sprintRivalGrowth]} · $kRivalName',
+        valueText: formatSignedMoney(result.rivalGrowth),
+        icon: Icons.flag_outlined,
+        color: result.state.isBehindRival
+            ? AppColors.danger
+            : AppColors.textMuted,
+      ),
     ];
 
     return SheetScaffold(

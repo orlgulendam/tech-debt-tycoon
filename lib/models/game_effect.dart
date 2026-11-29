@@ -15,6 +15,7 @@ class GameEffect {
     this.valuationDelta = 0,
     this.techDebtDelta = 0,
     this.moraleDelta = 0,
+    this.rivalDelta = 0,
   });
 
   /// Etkisi olmayan nötr efekt.
@@ -35,13 +36,20 @@ class GameEffect {
   /// Ekip moraline eklenen/çıkarılan yüzde puanı (0-100 aralığına sıkıştırılır).
   final int moraleDelta;
 
+  /// Rakibin değerlemesine eklenen/çıkarılan tutar ($).
+  ///
+  /// Negatif değer rakibi yavaşlatır. Yarışa doğrudan dokunan seçenekler
+  /// (rakipten mühendis transferi, rakibin krizi) bunu kullanıyor.
+  final int rivalDelta;
+
   /// Hiçbir kaynağı değiştirmeyen efekt mi?
   bool get isEmpty =>
       budgetDelta == 0 &&
       revenueDelta == 0 &&
       valuationDelta == 0 &&
       techDebtDelta == 0 &&
-      moraleDelta == 0;
+      moraleDelta == 0 &&
+      rivalDelta == 0;
 
   /// İki efekti toplar. Çalışanların pasif etkilerini tek efekte indirmek için.
   GameEffect operator +(GameEffect other) => GameEffect(
@@ -50,6 +58,7 @@ class GameEffect {
     valuationDelta: valuationDelta + other.valuationDelta,
     techDebtDelta: techDebtDelta + other.techDebtDelta,
     moraleDelta: moraleDelta + other.moraleDelta,
+    rivalDelta: rivalDelta + other.rivalDelta,
   );
 
   /// Efektin bütün alanlarını [factor] ile ölçekler.
@@ -62,6 +71,7 @@ class GameEffect {
     valuationDelta: (valuationDelta * factor).round(),
     techDebtDelta: (techDebtDelta * factor).round(),
     moraleDelta: (moraleDelta * factor).round(),
+    rivalDelta: (rivalDelta * factor).round(),
   );
 
   GameEffect copyWith({
@@ -70,12 +80,14 @@ class GameEffect {
     int? valuationDelta,
     int? techDebtDelta,
     int? moraleDelta,
+    int? rivalDelta,
   }) => GameEffect(
     budgetDelta: budgetDelta ?? this.budgetDelta,
     revenueDelta: revenueDelta ?? this.revenueDelta,
     valuationDelta: valuationDelta ?? this.valuationDelta,
     techDebtDelta: techDebtDelta ?? this.techDebtDelta,
     moraleDelta: moraleDelta ?? this.moraleDelta,
+    rivalDelta: rivalDelta ?? this.rivalDelta,
   );
 
   Map<String, dynamic> toJson() => {
@@ -84,6 +96,7 @@ class GameEffect {
     'valuationDelta': valuationDelta,
     'techDebtDelta': techDebtDelta,
     'moraleDelta': moraleDelta,
+    'rivalDelta': rivalDelta,
   };
 
   factory GameEffect.fromJson(Map<String, dynamic> json) => GameEffect(
@@ -92,6 +105,7 @@ class GameEffect {
     valuationDelta: readInt(json['valuationDelta']),
     techDebtDelta: readInt(json['techDebtDelta']),
     moraleDelta: readInt(json['moraleDelta']),
+    rivalDelta: readInt(json['rivalDelta']),
   );
 
   @override
@@ -101,7 +115,8 @@ class GameEffect {
       other.revenueDelta == revenueDelta &&
       other.valuationDelta == valuationDelta &&
       other.techDebtDelta == techDebtDelta &&
-      other.moraleDelta == moraleDelta;
+      other.moraleDelta == moraleDelta &&
+      other.rivalDelta == rivalDelta;
 
   @override
   int get hashCode => Object.hash(
@@ -110,10 +125,12 @@ class GameEffect {
     valuationDelta,
     techDebtDelta,
     moraleDelta,
+    rivalDelta,
   );
 
   @override
   String toString() =>
       'GameEffect(bütçe: $budgetDelta, gelir: $revenueDelta, '
-      'değerleme: $valuationDelta, borç: $techDebtDelta, moral: $moraleDelta)';
+      'değerleme: $valuationDelta, borç: $techDebtDelta, moral: $moraleDelta, '
+      'rakip: $rivalDelta)';
 }

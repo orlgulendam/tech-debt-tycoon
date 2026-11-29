@@ -5,7 +5,7 @@
 /// her birinin bir bedeli olsun.
 library;
 
-import '../models/event_card.dart';
+import '../models/models.dart';
 import '../models/event_choice.dart';
 import '../models/game_effect.dart';
 
@@ -542,6 +542,7 @@ const List<EventCard> kEventCards = [
             'teşekkür edildi, o da olumlu bir yazı yazdı.',
         outcomeSpeakerId: 'elif',
         resolvesCrisis: true,
+        setsFlag: 'security_fixed',
       ),
       EventChoice(
         id: 'quick_patch',
@@ -1102,6 +1103,456 @@ const List<EventCard> kEventCards = [
       ),
     ],
   ),
+
+  // --- Duruma bağlı kartlar ----------------------------------------------
+  // Bunlar her oyunda çıkmaz. Kadro, borç, moral ve geçmiş seçimler
+  // havuzu daraltıyor; böylece ikinci oyun birincinin tekrarı olmuyor.
+  EventCard(
+    id: 'event_oncall_burnout',
+    title: 'Nöbet Sırası',
+    narration:
+        'Elif listeyi gösteriyor: "Son altı nöbetin dördü Zeynep\'teydi. '
+        'Kimse yazmadı, kendiliğinden öyle oldu. Bu böyle sürmez."',
+    speakerId: 'elif',
+    severity: EventSeverity.warning,
+    minWeek: 6,
+    minTeamSize: 2,
+    maxMorale: 70,
+    choices: [
+      EventChoice(
+        id: 'rotation',
+        label: 'Adil bir nöbet çizelgesi kur',
+        effect: GameEffect(revenueDelta: -200, moraleDelta: 12),
+        outcomeText:
+            'Çizelge asıldı. Kimse sevmiyor ama herkes ne zaman '
+            'uyuyabileceğini biliyor. Tahmin edilebilirlik de bir ücret.',
+        outcomeSpeakerId: 'elif',
+        resolvesCrisis: true,
+      ),
+      EventChoice(
+        id: 'pay_extra',
+        label: 'Nöbet primi öde, düzen aynı kalsın',
+        effect: GameEffect(budgetDelta: -2500, moraleDelta: 6),
+        outcomeText:
+            'Para yardımcı oldu ama sorun para değildi. Zeynep yine '
+            'gece ikide ayakta, sadece artık ücretli.',
+        outcomeSpeakerId: 'zeynep',
+      ),
+      EventChoice(
+        id: 'automate',
+        label: 'Nöbeti azaltacak alarmları düzelt',
+        effect: GameEffect(
+          budgetDelta: -1200,
+          techDebtDelta: -10,
+          moraleDelta: 8,
+        ),
+        outcomeText:
+            'Gürültülü alarmların yarısı kapandı. Gece uyandıran şey '
+            'artık gerçekten uyandırmaya değer bir şey.',
+        outcomeSpeakerId: 'zeynep',
+        resolvesCrisis: true,
+      ),
+    ],
+  ),
+
+  EventCard(
+    id: 'event_legacy_rewrite_pitch',
+    title: 'Baştan Yazalım',
+    narration:
+        'Can heyecanlı: "Bu kod tabanı kurtarılamaz. Üç ayda sıfırdan '
+        'yazarsak her şey temiz olur." Zeynep arkadan: "Üç ay demek, '
+        'dokuz ay demek."',
+    speakerId: 'can',
+    severity: EventSeverity.warning,
+    minWeek: 8,
+    minTechDebt: 55,
+    choices: [
+      EventChoice(
+        id: 'big_rewrite',
+        label: 'Tamam, baştan yazıyoruz',
+        effect: GameEffect(
+          revenueDelta: -1000,
+          valuationDelta: -30000,
+          techDebtDelta: -40,
+          moraleDelta: 10,
+        ),
+        outcomeText:
+            'Kod temiz. Üç ay boyunca müşteriye hiçbir şey çıkmadı ve '
+            'bunu kimse unutmayacak. Bazen doğru karar pahalı olur.',
+        outcomeSpeakerId: 'zeynep',
+      ),
+      EventChoice(
+        id: 'strangler',
+        label: 'Parça parça değiştir, yayın durmasın',
+        effect: GameEffect(
+          valuationDelta: -5000,
+          techDebtDelta: -18,
+          moraleDelta: 4,
+        ),
+        outcomeText:
+            'Yeni kod eskisinin etrafına sarıldı, modüller teker teker '
+            'değişiyor. Sıkıcı, yavaş ve neredeyse her zaman doğru yol.',
+        outcomeSpeakerId: 'zeynep',
+        resolvesCrisis: true,
+      ),
+      EventChoice(
+        id: 'refuse',
+        label: 'Hayır. Bu kodla devam ediyoruz',
+        effect: GameEffect(techDebtDelta: 6, moraleDelta: -10),
+        outcomeText:
+            'Can sustu. Haklı olduğu yer vardı ve sen dinlemedin; '
+            'bir dahakine söylemeyecek.',
+        outcomeSpeakerId: 'can',
+      ),
+    ],
+  ),
+
+  EventCard(
+    id: 'event_star_engineer_offer',
+    title: 'Karşı Teklif',
+    narration:
+        'Mert kapıda: "Senior\'ımıza teklif gelmiş. Rakip değil, daha '
+        'büyük biri. Maaşın bir buçuk katı."',
+    speakerId: 'mert',
+    severity: EventSeverity.critical,
+    minWeek: 10,
+    minTeamSize: 3,
+    choices: [
+      EventChoice(
+        id: 'match',
+        label: 'Teklifi eşle, tut',
+        effect: GameEffect(
+          budgetDelta: -4000,
+          revenueDelta: -300,
+          moraleDelta: 5,
+        ),
+        outcomeText:
+            'Kaldı. Ama artık ekipte herkes maaşın nasıl arttığını '
+            'biliyor: gitmekle tehdit ederek.',
+        outcomeSpeakerId: 'elif',
+      ),
+      EventChoice(
+        id: 'let_go_gracefully',
+        label: 'Yolun açık olsun, devri düzgün yap',
+        effect: GameEffect(
+          revenueDelta: -1200,
+          techDebtDelta: 10,
+          moraleDelta: -6,
+        ),
+        outcomeText:
+            'İki hafta devir yaptı, dokümantasyon bıraktı. Gidişi '
+            'pahalı oldu ama çirkin olmadı — fark bu.',
+        outcomeSpeakerId: 'elif',
+        resolvesCrisis: true,
+      ),
+      EventChoice(
+        id: 'guilt_trip',
+        label: '"Şirketi şimdi bırakamazsın" de',
+        effect: GameEffect(moraleDelta: -16, techDebtDelta: 8),
+        outcomeText:
+            'Gitti, üstelik kötü bir tat bırakarak. Kalanlar da konuşmayı '
+            'duydu ve not aldı.',
+        outcomeSpeakerId: 'elif',
+      ),
+    ],
+  ),
+
+  EventCard(
+    id: 'event_quiet_week',
+    title: 'Sessiz Hafta',
+    narration:
+        'Zeynep şaşkın: "Bu hafta hiçbir şey yanmadı. Alarmlar sessiz, '
+        'board temiz. Ne yapacağımızı bilemedik açıkçası."',
+    speakerId: 'zeynep',
+    severity: EventSeverity.positive,
+    minWeek: 5,
+    maxTechDebt: 35,
+    choices: [
+      EventChoice(
+        id: 'pay_down',
+        label: 'Fırsat bu: borcu eritelim',
+        effect: GameEffect(techDebtDelta: -12, moraleDelta: 4),
+        outcomeText:
+            'Sakin haftayı borç ödemeye ayırdın. En iyi refactoring, '
+            'kimsenin bağırmadığı zaman yapılanıdır.',
+        outcomeSpeakerId: 'zeynep',
+      ),
+      EventChoice(
+        id: 'ship_fast',
+        label: 'Fırsat bu: fazladan feature çıkaralım',
+        effect: GameEffect(
+          revenueDelta: 700,
+          valuationDelta: 18000,
+          techDebtDelta: 6,
+        ),
+        outcomeText:
+            'Sakin hafta hıza çevrildi. Değerleme arttı, borç da biraz.',
+        outcomeSpeakerId: 'mert',
+      ),
+      EventChoice(
+        id: 'rest',
+        label: 'Kimse bir şey yapmasın. Dinlenin',
+        effect: GameEffect(moraleDelta: 14, rivalDelta: 8000),
+        outcomeText:
+            'Ekip bir hafta nefes aldı. Scaleflow almadı — ama tükenmiş '
+            'bir ekiple yarış kazanılmıyor.',
+        outcomeSpeakerId: 'elif',
+      ),
+    ],
+  ),
+
+  EventCard(
+    id: 'event_rival_poach',
+    title: 'Scaleflow Arıyor',
+    narration:
+        'Elif telefonu kapatıyor: "Scaleflow\'un işe alımcısı ekibimizin '
+        'yarısına mesaj atmış. Can görüşmeye gitmiş bile."',
+    speakerId: 'elif',
+    severity: EventSeverity.critical,
+    minWeek: 9,
+    minTeamSize: 2,
+    choices: [
+      EventChoice(
+        id: 'counter_culture',
+        label: 'Ekiple açık konuş, neden buradayız',
+        effect: GameEffect(moraleDelta: 12, rivalDelta: -15000),
+        outcomeText:
+            'Can kaldı. "Orada para vardı ama burada bir şey inşa '
+            'ediyoruz" dedi. Bunu söyleyebilmek için önce doğru olması '
+            'gerekiyordu.',
+        outcomeSpeakerId: 'can',
+        resolvesCrisis: true,
+      ),
+      EventChoice(
+        id: 'raise_all',
+        label: 'Herkese zam yap',
+        effect: GameEffect(budgetDelta: -6000, moraleDelta: 8),
+        outcomeText:
+            'Kimse gitmedi. Bütçe ağır yara aldı ve sorunun kökü hâlâ '
+            'orada duruyor.',
+        outcomeSpeakerId: 'mert',
+      ),
+      EventChoice(
+        id: 'ignore',
+        label: 'Önemseme, herkes mesaj alıyor',
+        effect: GameEffect(moraleDelta: -8, rivalDelta: 25000),
+        outcomeText:
+            'Can istifa etti ve Scaleflow\'a geçti. Senin kod tabanını '
+            'bilen biri artık rakipte çalışıyor.',
+        outcomeSpeakerId: 'elif',
+      ),
+    ],
+  ),
+
+  EventCard(
+    id: 'event_first_enterprise',
+    title: 'Kurumsal Müşteri',
+    narration:
+        'Mert bağırarak giriyor: "Büyük bir banka ilgileniyor! Tek '
+        'şartları var: SOC 2, SSO ve bir de bizde olmayan on beş şey."',
+    speakerId: 'mert',
+    severity: EventSeverity.info,
+    minWeek: 12,
+    choices: [
+      EventChoice(
+        id: 'take_it',
+        label: 'Kabul et, yetiştiririz',
+        effect: GameEffect(
+          revenueDelta: 2500,
+          valuationDelta: 45000,
+          techDebtDelta: 18,
+          moraleDelta: -8,
+        ),
+        outcomeText:
+            'İmza atıldı. Gelir sıçradı; ekip altı hafta boyunca banka '
+            'için özel bir şeyler yazacak.',
+        outcomeSpeakerId: 'mert',
+      ),
+      EventChoice(
+        id: 'negotiate',
+        label: 'Kapsamı daralt, aşamalı teslim öner',
+        effect: GameEffect(
+          revenueDelta: 1200,
+          valuationDelta: 25000,
+          techDebtDelta: 5,
+        ),
+        outcomeText:
+            'Daha küçük bir sözleşme, daha küçük bir risk. Sayı daha az '
+            'parlak ama ekip hafta sonu çalışmıyor.',
+        outcomeSpeakerId: 'zeynep',
+        resolvesCrisis: true,
+      ),
+      EventChoice(
+        id: 'decline',
+        label: 'Reddet, odağı bozmayalım',
+        effect: GameEffect(valuationDelta: -8000, moraleDelta: 6),
+        outcomeText:
+            'Hayır demek de bir strateji. Ürün tek bir müşterinin '
+            'şekline girmedi — ama yatırımcıya anlatması zor olacak.',
+        outcomeSpeakerId: 'mert',
+      ),
+    ],
+  ),
+
+  EventCard(
+    id: 'event_debt_compounding',
+    title: 'Faiz İşliyor',
+    narration:
+        'Zeynep tahtada: "Şuna bakın. Altı hafta önce iki günde yaptığımız '
+        'bir değişiklik şimdi bir hafta sürüyor. Aynı iş. Faiz dediğim '
+        'buydu."',
+    speakerId: 'zeynep',
+    severity: EventSeverity.warning,
+    minWeek: 7,
+    minTechDebt: 45,
+    choices: [
+      EventChoice(
+        id: 'freeze_features',
+        label: 'İki hafta yeni feature yok',
+        effect: GameEffect(
+          revenueDelta: -600,
+          valuationDelta: -12000,
+          techDebtDelta: -22,
+          moraleDelta: 8,
+        ),
+        outcomeText:
+            'Borç ciddi biçimde düştü. Gelir de düştü — ama faizi '
+            'ödemeyen anapara her hafta büyüyordu.',
+        outcomeSpeakerId: 'zeynep',
+        resolvesCrisis: true,
+      ),
+      EventChoice(
+        id: 'measure_only',
+        label: 'Ölçmeye başla, kararı sonra ver',
+        effect: GameEffect(techDebtDelta: -4, moraleDelta: 3),
+        outcomeText:
+            'Artık bir grafiğiniz var ve kötüye gittiği görülüyor. '
+            'Ölçmek çözmek değil ama çözmenin ilk şartı.',
+        outcomeSpeakerId: 'zeynep',
+      ),
+      EventChoice(
+        id: 'push_through',
+        label: 'Şimdi duramayız, devam',
+        effect: GameEffect(techDebtDelta: 10, moraleDelta: -8),
+        outcomeText:
+            'Devam edildi. Haftaya aynı iş biraz daha uzun sürecek ve '
+            'bunu artık herkes biliyor.',
+        outcomeSpeakerId: 'zeynep',
+      ),
+    ],
+  ),
+
+  EventCard(
+    id: 'event_press_interest',
+    title: 'Basın İlgisi',
+    narration:
+        'Mert ekranı çeviriyor: "Bir teknoloji sitesi röportaj istiyor. '
+        'Soru listesini gönderdiler; biri \'nasıl bu kadar hızlısınız\'."',
+    speakerId: 'mert',
+    severity: EventSeverity.info,
+    minWeek: 8,
+    choices: [
+      EventChoice(
+        id: 'honest',
+        label: 'Dürüst ol: teknik borçtan da bahset',
+        effect: GameEffect(valuationDelta: 15000, moraleDelta: 10),
+        outcomeText:
+            'Yazı beklenenden çok ilgi gördü. "Nihayet biri dürüst '
+            'konuşmuş" diyorlar. Mühendisler CV gönderiyor.',
+        outcomeSpeakerId: 'mert',
+      ),
+      EventChoice(
+        id: 'hype',
+        label: 'Parlat: her şey harika',
+        effect: GameEffect(
+          valuationDelta: 30000,
+          moraleDelta: -10,
+          rivalDelta: 10000,
+        ),
+        outcomeText:
+            'Değerleme sıçradı. Ekip yazıyı okudu ve kendi şirketini '
+            'tanıyamadı. Scaleflow da aynı yazıyı okudu.',
+        outcomeSpeakerId: 'zeynep',
+      ),
+    ],
+  ),
+
+  EventCard(
+    id: 'event_junior_question',
+    title: 'Aptalca Soru',
+    narration:
+        'Yeni gelen çekinerek soruyor: "Burası neden böyle yazılmış? '
+        'Daha basiti varmış gibi duruyor." Odada kimse cevap veremiyor.',
+    speakerId: 'can',
+    severity: EventSeverity.info,
+    minWeek: 4,
+    minTeamSize: 2,
+    choices: [
+      EventChoice(
+        id: 'let_them_fix',
+        label: 'Düzeltmesine izin ver',
+        effect: GameEffect(techDebtDelta: -8, moraleDelta: 8),
+        outcomeText:
+            'Düzeltti ve çalıştı. Kimsenin sorgulamadığı kod, kimsenin '
+            'anlamadığı koddur.',
+        outcomeSpeakerId: 'zeynep',
+      ),
+      EventChoice(
+        id: 'explain_history',
+        label: 'Neden öyle olduğunu anlat',
+        effect: GameEffect(moraleDelta: 5, techDebtDelta: -3),
+        outcomeText:
+            'Anlattın. Sebep hâlâ geçerli miydi? Yarısı değildi. '
+            'En azından artık yazılı.',
+        outcomeSpeakerId: 'zeynep',
+      ),
+      EventChoice(
+        id: 'dismiss',
+        label: '"Dokunma, çalışıyor" de',
+        effect: GameEffect(techDebtDelta: 5, moraleDelta: -10),
+        outcomeText:
+            'Bir daha sormayacak. Üç ay sonra o kod yine karşına '
+            'çıkacak ve o zaman soracak kimse olmayacak.',
+        outcomeSpeakerId: 'can',
+      ),
+    ],
+  ),
+
+  EventCard(
+    id: 'event_security_audit_pass',
+    title: 'Denetim Geçildi',
+    narration:
+        'Elif kâğıdı sallıyor: "Bağımsız güvenlik denetiminden geçtik. '
+        'Açığı zamanında kapattığımız için bulgu listesi kısa çıktı."',
+    speakerId: 'elif',
+    severity: EventSeverity.positive,
+    minWeek: 10,
+    requiresFlag: 'security_fixed',
+    choices: [
+      EventChoice(
+        id: 'use_it',
+        label: 'Satışta kullan',
+        effect: GameEffect(revenueDelta: 900, valuationDelta: 28000),
+        outcomeText:
+            'Denetim raporu satış görüşmelerinde açılıyor. Altı ay önce '
+            'doğru olanı yapmak bugün para kazandırdı.',
+        outcomeSpeakerId: 'mert',
+      ),
+      EventChoice(
+        id: 'go_further',
+        label: 'Daha ileri git: süreci kalıcılaştır',
+        effect: GameEffect(
+          budgetDelta: -2000,
+          techDebtDelta: -12,
+          moraleDelta: 8,
+        ),
+        outcomeText:
+            'Güvenlik bir olay değil, bir alışkanlık oldu. Bir dahaki '
+            'denetim kimseyi geceleri uyandırmayacak.',
+        outcomeSpeakerId: 'elif',
+      ),
+    ],
+  ),
 ];
 
 /// Kimlikten olay kartı bulur; bulunamazsa `null` döner.
@@ -1116,6 +1567,33 @@ EventCard? eventCardById(String id) {
 ///
 /// Takip kartları ([EventCard.isFollowUp]) havuza girmez: onlar yalnızca
 /// bir önceki seçimin planladığı hafta geldiğinde çıkar.
+///
+/// Yalnızca haftaya bakan eski sürüm, her oyunda neredeyse aynı kartları
+/// gösteriyordu. [eventCardsFor] duruma da bakıyor.
 List<EventCard> eventCardsAvailableAt(int week) => kEventCards
     .where((card) => !card.isFollowUp && card.minWeek <= week)
     .toList();
+
+/// Verilen durumda rastgele çıkabilecek olay kartları.
+///
+/// Hafta koşuluna ek olarak kadro, teknik borç, moral ve hikâye
+/// işaretlerine bakıyor. Amaç yalnızca saçma kartları engellemek değil:
+/// **farklı oynayan farklı kartlar görsün**. Tek başına, borçsuz
+/// ilerleyen oyuncuyla kalabalık ve borçlu ilerleyen oyuncunun havuzu
+/// aynı olmamalı; aksi hâlde ikinci oyunda sürpriz kalmıyor.
+List<EventCard> eventCardsFor(GameState state) => kEventCards.where((card) {
+  if (card.isFollowUp) return false;
+  if (card.minWeek > state.week) return false;
+  if (card.minTeamSize > state.team.length) return false;
+  if (card.minTechDebt > state.techDebt) return false;
+  if (card.maxTechDebt < state.techDebt) return false;
+  if (card.maxMorale < state.teamMorale) return false;
+
+  final requires = card.requiresFlag;
+  if (requires != null && !state.hasFlag(requires)) return false;
+
+  final forbidden = card.forbiddenFlag;
+  if (forbidden != null && state.hasFlag(forbidden)) return false;
+
+  return true;
+}).toList();

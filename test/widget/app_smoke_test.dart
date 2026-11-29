@@ -381,6 +381,9 @@ void main() {
       await tester.tap(find.text(strings[StringKey.gameOverRestartButton]));
       await tester.pumpAndSettle();
 
+      // Yeniden oynamak artık senaryo seçimiyle başlıyor.
+      await startChosenScenario(tester);
+
       expect(find.text('Hafta 1'), findsOneWidget);
     });
   });
@@ -849,6 +852,8 @@ void main() {
       await tester.tap(find.text(strings[StringKey.commonNewGame]).last);
       await tester.pumpAndSettle();
 
+      await startChosenScenario(tester);
+
       expect(find.text('Hafta 1'), findsOneWidget);
     });
 
@@ -920,4 +925,14 @@ class _ScriptedRandom implements Random {
 
   @override
   bool nextBool() => false;
+}
+
+/// Senaryo seçim sayfasında varsayılanla başlar.
+///
+/// Yeni oyun akışları artık buradan geçiyor; testler oyunun kendisini
+/// ölçsün diye seçim tek satıra indirildi.
+Future<void> startChosenScenario(WidgetTester tester) async {
+  final strings = AppStrings.of(AppLanguage.tr);
+  await tester.tap(find.text(strings[StringKey.scenarioStartButton]));
+  await tester.pumpAndSettle();
 }

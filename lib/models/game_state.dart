@@ -1,5 +1,6 @@
 import 'employee.dart';
 import 'game_effect.dart';
+import 'start_scenario.dart';
 import 'model_utils.dart';
 
 /// Oyunun genel durumu.
@@ -51,6 +52,7 @@ class GameState {
     this.pendingEventId,
     this.seenEventIds = const [],
     this.actionCounts = const {},
+    this.scenarioId = defaultScenarioId,
     this.lastActionId,
     this.actionStreak = 0,
     this.completedObjectiveIds = const [],
@@ -80,6 +82,9 @@ class GameState {
 
   /// Kazanmak için gerekli değerleme ($) — Unicorn eşiği.
   static const int winValuation = 1000000;
+
+  /// Senaryo seçilmemiş kayıtların düştüğü varsayılan senaryo kimliği.
+  static const String defaultScenarioId = 'garage';
 
   /// Rakip şirketin başlangıç değerlemesi ($).
   ///
@@ -120,11 +125,12 @@ class GameState {
   /// * 4 — görev katmanı: `actionCounts`, `completedObjectiveIds`.
   /// * 5 — rakip şirket: `rivalValuation`.
   /// * 6 — aksiyon yankıları: `lastActionId`, `actionStreak`.
+  /// * 7 — başlangıç senaryoları: `scenarioId`.
   ///
   /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
   /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
   /// okunur.
-  static const int schemaVersion = 6;
+  static const int schemaVersion = 7;
 
   // --- Durum alanları ----------------------------------------------------
 
@@ -187,6 +193,12 @@ class GameState {
   /// Hem görev koşulları hem de oyun sonu karnesindeki "nasıl oynadın"
   /// özeti bunu okuyor.
   final Map<String, int> actionCounts;
+
+  /// Bu oyunun başlangıç senaryosu.
+  ///
+  /// Karnede ve geçmiş kayıtlarda görünüyor: aynı değerlemeye %45
+  /// borçla başlayıp ulaşmakla sıfırdan ulaşmak aynı şey değil.
+  final String scenarioId;
 
   /// Son oynanan aksiyonun kimliği.
   ///
@@ -298,6 +310,24 @@ class GameState {
     teamMorale: initialTeamMorale,
   );
 
+  /// Seçilen senaryoyla başlangıç durumu.
+  ///
+  /// [GameState.newGame] bunun Garaj senaryosuyla çağrılmış hâli;
+  /// böylece tek bir başlangıç yolu var ve senaryo eklemek motorun
+  /// hiçbir yerine dokunmuyor.
+  factory GameState.fromScenario(StartScenario scenario) => GameState(
+    week: 1,
+    budget: scenario.budget,
+    valuation: scenario.valuation,
+    weeklyRevenue: scenario.weeklyRevenue,
+    techDebt: scenario.techDebt,
+    teamMorale: scenario.teamMorale,
+    rivalValuation: scenario.rivalValuation,
+    scenarioId: scenario.id,
+    team: scenario.team,
+    storyFlags: scenario.flags,
+  );
+
   /// Yüzde alanlarını geçerli aralığa sıkıştırmış bir kopya döner.
   ///
   /// Motor efekt uyguladıktan sonra bunu çağırır; böylece teknik borç ve
@@ -328,6 +358,7 @@ class GameState {
     bool clearPendingEvent = false,
     List<String>? seenEventIds,
     Map<String, int>? actionCounts,
+    String? scenarioId,
     String? lastActionId,
     int? actionStreak,
     List<String>? completedObjectiveIds,
@@ -353,6 +384,7 @@ class GameState {
         : (pendingEventId ?? this.pendingEventId),
     seenEventIds: seenEventIds ?? this.seenEventIds,
     actionCounts: actionCounts ?? this.actionCounts,
+    scenarioId: scenarioId ?? this.scenarioId,
     lastActionId: lastActionId ?? this.lastActionId,
     actionStreak: actionStreak ?? this.actionStreak,
     completedObjectiveIds: completedObjectiveIds ?? this.completedObjectiveIds,
@@ -379,6 +411,7 @@ class GameState {
     'pendingEventId': pendingEventId,
     'seenEventIds': seenEventIds,
     'actionCounts': actionCounts,
+    'scenarioId': scenarioId,
     'lastActionId': lastActionId,
     'actionStreak': actionStreak,
     'completedObjectiveIds': completedObjectiveIds,
@@ -440,6 +473,7 @@ class GameState {
                 if (entry.key is String) '${entry.key}': readInt(entry.value),
             }
           : const {},
+      scenarioId: json['scenarioId'] as String? ?? defaultScenarioId,
       lastActionId: json['lastActionId'] as String?,
       actionStreak: readInt(json['actionStreak']),
       completedObjectiveIds: rawObjectives is List
@@ -481,6 +515,7 @@ class GameState {
       listEquals(other.storyFlags, storyFlags) &&
       listEquals(other.completedObjectiveIds, completedObjectiveIds) &&
       _mapEquals(other.actionCounts, actionCounts) &&
+      other.scenarioId == scenarioId &&
       other.lastActionId == lastActionId &&
       other.actionStreak == actionStreak &&
       listEquals(other.seenChapterIds, seenChapterIds) &&
@@ -508,6 +543,7 @@ class GameState {
     listHash(storyFlags),
     listHash(completedObjectiveIds),
     listHash(actionCounts.keys.toList()..sort()),
+    scenarioId,
     lastActionId,
     actionStreak,
     listHash(seenChapterIds),

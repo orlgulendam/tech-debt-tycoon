@@ -33,6 +33,7 @@ export 'events.dart';
 export 'glossary.dart';
 export 'objectives.dart';
 export 'rival.dart';
+export 'scenarios.dart';
 
 /// Bir dile ait bütün statik oyun içeriği.
 class GameContent {

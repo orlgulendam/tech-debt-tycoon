@@ -3,6 +3,7 @@ import 'package:test/test.dart';
 import 'package:tech_debt_tycoon/data/game_content.dart';
 import 'package:tech_debt_tycoon/l10n/l10n.dart';
 import 'package:tech_debt_tycoon/models/models.dart';
+import 'package:tech_debt_tycoon/services/game_engine.dart';
 
 /// Statik veri bütünlüğü testleri.
 ///
@@ -491,6 +492,80 @@ void main() {
       }
     });
 
+    test('requiresFlag ile beklenen her işaret gerçekten bırakılabiliyor', () {
+      // Hiçbir seçimin bırakmadığı bir işaret bekleyen kart asla
+      // çıkmaz: ölü içerik.
+      final settable = <String>{
+        for (final card in kEventCards)
+          for (final choice in card.choices)
+            if (choice.setsFlag != null) choice.setsFlag!,
+        for (final echo in kActionEchoes) ...[
+          echo.id,
+          if (echo.setsFlag != null) echo.setsFlag!,
+        ],
+      };
+      for (final card in kEventCards) {
+        final required = card.requiresFlag;
+        if (required == null) continue;
+        expect(
+          settable,
+          contains(required),
+          reason: '${card.id} hiç bırakılmayan "$required" işaretini bekliyor',
+        );
+      }
+    });
+
+    test('kart koşulları kendi içinde tutarlı', () {
+      for (final card in kEventCards) {
+        expect(
+          card.minTechDebt,
+          lessThanOrEqualTo(card.maxTechDebt),
+          reason: '${card.id} asla sağlanamayacak borç aralığı istiyor',
+        );
+        // İkisi de null olabilir; karşılaştırma yalnızca dolu olduğunda
+        // anlamlı.
+        if (card.requiresFlag != null) {
+          expect(
+            card.requiresFlag,
+            isNot(equals(card.forbiddenFlag)),
+            reason: '${card.id} aynı işareti hem istiyor hem yasaklıyor',
+          );
+        }
+      }
+    });
+
+    test('yeni oyunda da çıkabilecek en az birkaç kart var', () {
+      // Koşullar fazla daraltılırsa oyun sessizleşir.
+      final opening = eventCardsFor(GameState.newGame().copyWith(week: 3));
+      expect(opening.length, greaterThanOrEqualTo(5));
+    });
+
+    test('durum havuzu gerçekten daraltıyor', () {
+      // Tekrar oynanabilirliğin tamamı buna dayanıyor: farklı oynayan
+      // farklı kartlar görmeli.
+      final lonePlayer = GameState.newGame().copyWith(week: 14, techDebt: 15);
+      final crowdedAndIndebted = GameState.newGame().copyWith(
+        week: 14,
+        techDebt: 70,
+        teamMorale: 40,
+        team: [kJuniorHire, kMidHire, kSeniorHire],
+      );
+
+      final a = eventCardsFor(lonePlayer).map((c) => c.id).toSet();
+      final b = eventCardsFor(crowdedAndIndebted).map((c) => c.id).toSet();
+
+      expect(a.difference(b), isNotEmpty, reason: 'havuzlar aynı çıktı');
+      expect(b.difference(a), isNotEmpty, reason: 'havuzlar aynı çıktı');
+    });
+
+    test('rastgele havuz tek bir oyunda tükenmeyecek kadar büyük', () {
+      // Oyuncu geri bildirimi: "her oynadığımda aynı kartlar geliyor".
+      // 27 haftalık bir oyunda beklenen olay sayısı ~14; havuz bunun
+      // belirgin biçimde üstünde olmalı ki her oyun aynı olmasın.
+      final pool = kEventCards.where((c) => !c.isFollowUp).length;
+      expect(pool, greaterThanOrEqualTo(20));
+    });
+
     test('her takip kartına bir yoldan ulaşılabiliyor', () {
       // Takip kartları havuza girmediği için onlara yalnızca iki yoldan
       // gelinebilir: bir olay seçeneğinin planlaması ya da bir aksiyon
@@ -508,6 +583,82 @@ void main() {
           reason: '${card.id} ne bir seçimden ne de bir yankıdan ulaşılıyor',
         );
       }
+    });
+  });
+
+  group('Başlangıç senaryoları', () {
+    test('en az üç senaryo var ve kimlikleri tekil', () {
+      expect(kStartScenarios.length, greaterThanOrEqualTo(3));
+      expect(
+        kStartScenarios.map((s) => s.id).toSet(),
+        hasLength(kStartScenarios.length),
+      );
+    });
+
+    test('metinleri dolu', () {
+      for (final scenario in kStartScenarios) {
+        expect(scenario.name, isNotEmpty, reason: scenario.id);
+        expect(scenario.tagline, isNotEmpty, reason: scenario.id);
+        expect(scenario.description, isNotEmpty, reason: scenario.id);
+        expect(scenario.openingLine, isNotEmpty, reason: scenario.id);
+      }
+    });
+
+    test('açılış repliğini söyleyen karakterler gerçekten var', () {
+      final ids = kCharacters.map((c) => c.id).toSet();
+      for (final scenario in kStartScenarios) {
+        expect(ids, contains(scenario.speakerId), reason: scenario.id);
+      }
+    });
+
+    test('hiçbiri oyunu bitmiş ya da kaybedilmiş durumda başlatmıyor', () {
+      for (final scenario in kStartScenarios) {
+        final state = GameState.fromScenario(scenario);
+        expect(
+          GameEngine.evaluateOutcome(state).status,
+          GameStatus.playing,
+          reason: '${scenario.id} daha ilk karede bitiyor',
+        );
+      }
+    });
+
+    test('hiçbiri kazanmaya çok yakın başlamıyor', () {
+      for (final scenario in kStartScenarios) {
+        expect(
+          scenario.valuation,
+          lessThan(GameState.winValuation ~/ 4),
+          reason: '${scenario.id} oyunu baştan yarılamış',
+        );
+      }
+    });
+
+    test('senaryo durumu doğru kuruyor', () {
+      final legacy = scenarioById('legacy')!;
+      final state = GameState.fromScenario(legacy);
+
+      expect(state.scenarioId, 'legacy');
+      expect(state.techDebt, legacy.techDebt);
+      expect(state.team, hasLength(legacy.team.length));
+      expect(state.rivalValuation, legacy.rivalValuation);
+      expect(state.hasFlag('legacy_start'), isTrue);
+    });
+
+    test('varsayılan senaryo Garaj ve newGame ile aynı durumu veriyor', () {
+      expect(kDefaultScenario.id, GameState.defaultScenarioId);
+
+      final fromScenario = GameState.fromScenario(kDefaultScenario);
+      expect(fromScenario, GameState.newGame());
+    });
+
+    test('senaryolar birbirinden gerçekten farklı', () {
+      // Aynı sayılarla üç isim koymak tekrar oynanabilirlik değil.
+      final fingerprints = kStartScenarios
+          .map(
+            (s) =>
+                '${s.budget}|${s.techDebt}|${s.team.length}|${s.rivalValuation}',
+          )
+          .toSet();
+      expect(fingerprints, hasLength(kStartScenarios.length));
     });
   });
 

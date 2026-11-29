@@ -44,6 +44,10 @@ enum StringKey {
   officeRivalGap,
   sprintRivalGrowth,
   actionEchoWarning,
+  scenarioSheetTitle,
+  scenarioSheetSubtitle,
+  scenarioStartButton,
+  scenarioLabel,
   officeAdvisorSectionTitle,
 
   // --- İpucu / danışman ---

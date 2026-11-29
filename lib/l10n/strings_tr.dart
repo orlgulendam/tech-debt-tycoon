@@ -42,6 +42,12 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.sprintRivalGrowth: 'Rakibin büyümesi',
   StringKey.actionEchoWarning:
       'Bunu {count} hafta üst üste oynadın. Nasıl bittiğini biliyorsun.',
+  StringKey.scenarioSheetTitle: 'Nereden başlıyorsun?',
+  StringKey.scenarioSheetSubtitle:
+      'Başlangıç oyunun tamamını değiştiriyor: ilk beş haftada sorduğun '
+      'soru farklı oluyor.',
+  StringKey.scenarioStartButton: 'Bu senaryoyla başla',
+  StringKey.scenarioLabel: 'Senaryo',
   StringKey.officeAdvisorSectionTitle: 'Danışman',
 
   // --- İpucu / danışman ---

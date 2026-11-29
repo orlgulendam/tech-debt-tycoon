@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
 import '../theme/theme.dart';
+import 'sheets/scenario_sheet.dart';
 import 'capture_boundary.dart';
 import 'character_bubble.dart';
 import 'pulse.dart';
@@ -174,7 +175,14 @@ class _GameOverCardState extends ConsumerState<GameOverCard>
             OutlinedButton.icon(
               onPressed: () {
                 ref.read(hapticsProvider).selection();
-                ref.read(gameControllerProvider.notifier).startNewGame();
+                // Bitmiş bir oyundan sonra aynı açılışa dönmek, oyunu
+                // bitirmiş oyuncuyu geri getirmiyor.
+                showScenarioSheet(
+                  context,
+                  onStart: (scenario) => ref
+                      .read(gameControllerProvider.notifier)
+                      .startNewGame(scenario: scenario),
+                );
               },
               icon: const Icon(AppIcons.newGame, size: AppDimens.iconSm),
               label: Text(strings[StringKey.gameOverRestartButton]),

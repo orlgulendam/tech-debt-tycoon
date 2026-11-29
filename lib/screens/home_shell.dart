@@ -177,9 +177,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ),
     );
 
-    if (confirmed ?? false) {
-      ref.read(gameControllerProvider.notifier).startNewGame();
-      if (mounted) setState(() => _index = 0);
-    }
+    if (!(confirmed ?? false) || !mounted) return;
+
+    // Onaydan sonra senaryo seçimi: yeni oyun demek yeni bir açılış
+    // demek olsun, aynı oyunun baştan koşulması değil.
+    await showScenarioSheet(
+      context,
+      onStart: (scenario) {
+        ref
+            .read(gameControllerProvider.notifier)
+            .startNewGame(scenario: scenario);
+        if (mounted) setState(() => _index = 0);
+      },
+    );
   }
 }

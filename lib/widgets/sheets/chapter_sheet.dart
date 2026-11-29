@@ -16,17 +16,33 @@ import 'sheet_scaffold.dart';
 ///
 /// Sahne bölüm başına bir kez gösteriliyor; görüldüğü kayda yazılıyor.
 class ChapterSheet extends ConsumerWidget {
-  const ChapterSheet({required this.chapter, super.key});
+  const ChapterSheet({
+    required this.chapter,
+    super.key,
+    this.openingLine,
+    this.openingSpeakerId,
+  });
 
   /// Açılışı gösterilecek bölüm.
   final Chapter chapter;
+
+  /// Bölümün kendi repliği yerine gösterilecek metin.
+  ///
+  /// İlk bölümde senaryonun açılış repliği buraya geliyor: devralınan
+  /// bir kod tabanıyla başlayan oyuncuya "bir oda, bir fikir" demek
+  /// yalan olurdu.
+  final String? openingLine;
+
+  /// Açılış repliğini söyleyen karakter; verilmezse bölümünki konuşur.
+  final String? openingSpeakerId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
     final characters = ref.watch(contentProvider).characters;
     final textTheme = Theme.of(context).textTheme;
-    final accent = AppColors.forCharacter(chapter.introSpeakerId);
+    final speakerId = openingSpeakerId ?? chapter.introSpeakerId;
+    final accent = AppColors.forCharacter(speakerId);
 
     return SheetScaffold(
       title: strings[StringKey.chapterNewTitle],
@@ -67,7 +83,7 @@ class ChapterSheet extends ConsumerWidget {
         const SizedBox(height: AppDimens.gapLg),
         CharacterBubble(
           character: _speaker(characters),
-          line: chapter.introLine,
+          line: openingLine ?? chapter.introLine,
           accentColor: accent,
         ),
         const SizedBox(height: AppDimens.gapSm),
@@ -76,8 +92,9 @@ class ChapterSheet extends ConsumerWidget {
   }
 
   Character? _speaker(List<Character> characters) {
+    final id = openingSpeakerId ?? chapter.introSpeakerId;
     for (final character in characters) {
-      if (character.id == chapter.introSpeakerId) return character;
+      if (character.id == id) return character;
     }
     return null;
   }
@@ -88,9 +105,18 @@ class ChapterSheet extends ConsumerWidget {
 /// Çift açılmaya karşı koruma çağıranda: hem kabuk hem aksiyon akışı
 /// sahneyi göstermeden önce bölümü "görüldü" olarak işaretliyor, bu
 /// yüzden ikinci çağıran ortada gösterilecek bölüm bulamıyor.
-Future<void> showChapterSheet(BuildContext context, Chapter chapter) {
+Future<void> showChapterSheet(
+  BuildContext context,
+  Chapter chapter, {
+  String? openingLine,
+  String? openingSpeakerId,
+}) {
   return showAppSheet<void>(
     context: context,
-    builder: (context) => ChapterSheet(chapter: chapter),
+    builder: (context) => ChapterSheet(
+      chapter: chapter,
+      openingLine: openingLine,
+      openingSpeakerId: openingSpeakerId,
+    ),
   );
 }

@@ -29,6 +29,12 @@ class EventCard {
     required this.choices,
     this.minWeek = 1,
     this.isFollowUp = false,
+    this.minTeamSize = 0,
+    this.minTechDebt = 0,
+    this.maxTechDebt = 100,
+    this.maxMorale = 100,
+    this.requiresFlag,
+    this.forbiddenFlag,
   });
 
   /// Tekil kimlik (ör. `event_friday_deploy`).
@@ -61,6 +67,34 @@ class EventCard {
   /// Yatırımcı sunumu gibi geç oyun olayları ilk haftalarda çıkmasın diye.
   final int minWeek;
 
+  /// Bu kartın çıkması için gereken en az kadro.
+  ///
+  /// "Ekipte kimse yokken ekip içi çatışma" gibi anlamsız kartları
+  /// engelliyor — ama asıl işi tekrar oynanabilirlik: büyük ekiple
+  /// oynayan oyuncu, tek başına oynayanın hiç görmediği kartları
+  /// görüyor.
+  final int minTeamSize;
+
+  /// Bu kartın çıkması için gereken en az teknik borç (%).
+  final int minTechDebt;
+
+  /// Bu kartın çıkabileceği en yüksek teknik borç (%).
+  final int maxTechDebt;
+
+  /// Bu kartın çıkabileceği en yüksek moral (%).
+  ///
+  /// Ekip mutluyken "kimse motive değil" kartı çıkmasın diye.
+  final int maxMorale;
+
+  /// Bu kartın çıkması için gereken hikâye işareti.
+  final String? requiresFlag;
+
+  /// Bu işaret varsa kart çıkmaz.
+  ///
+  /// Oyuncunun geçmişte verdiği karar bazı kartları anlamsız kılıyor:
+  /// güvenlik açığını kapatmışsan "açık hâlâ orada" kartı saçma olur.
+  final String? forbiddenFlag;
+
   /// Kriz niteliğinde bir olay mı? (Skor kartı ve tema rengi için.)
   bool get isCrisis =>
       severity == EventSeverity.critical || severity == EventSeverity.warning;
@@ -82,6 +116,12 @@ class EventCard {
     List<EventChoice>? choices,
     int? minWeek,
     bool? isFollowUp,
+    int? minTeamSize,
+    int? minTechDebt,
+    int? maxTechDebt,
+    int? maxMorale,
+    String? requiresFlag,
+    String? forbiddenFlag,
   }) => EventCard(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -91,6 +131,12 @@ class EventCard {
     choices: choices ?? this.choices,
     minWeek: minWeek ?? this.minWeek,
     isFollowUp: isFollowUp ?? this.isFollowUp,
+    minTeamSize: minTeamSize ?? this.minTeamSize,
+    minTechDebt: minTechDebt ?? this.minTechDebt,
+    maxTechDebt: maxTechDebt ?? this.maxTechDebt,
+    maxMorale: maxMorale ?? this.maxMorale,
+    requiresFlag: requiresFlag ?? this.requiresFlag,
+    forbiddenFlag: forbiddenFlag ?? this.forbiddenFlag,
   );
 
   @override

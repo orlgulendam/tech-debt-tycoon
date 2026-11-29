@@ -151,11 +151,13 @@ class GameController extends Notifier<GameState> {
   ///
   /// Devam eden oyun bitmemişse geçmişe **yazılmaz**: yarıda bırakılan oyun
   /// bir sonuç değildir.
-  void startNewGame() {
+  void startNewGame({StartScenario? scenario}) {
     _lastSprint = null;
     _lastEventResolution = null;
     _justCompleted = const [];
-    _commit(GameState.newGame());
+    _commit(
+      scenario == null ? GameState.newGame() : GameState.fromScenario(scenario),
+    );
   }
 
   /// Bitmiş oyunu kariyer geçmişine ekler.

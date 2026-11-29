@@ -373,7 +373,9 @@ abstract final class GameEngine {
     final chance = eventChance(state.techDebt);
     if (random.nextDouble() >= chance) return null;
 
-    final available = eventCardsAvailableAt(state.week);
+    // Havuz duruma göre daralıyor: aynı haftada bile farklı oynayan
+    // oyuncular farklı kartlarla karşılaşıyor.
+    final available = eventCardsFor(state);
     if (available.isEmpty) return null;
 
     final unseen = available

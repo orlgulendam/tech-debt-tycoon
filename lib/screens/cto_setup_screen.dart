@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/game_content.dart';
 import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
@@ -25,6 +26,9 @@ class CtoSetupScreen extends ConsumerStatefulWidget {
 class _CtoSetupScreenState extends ConsumerState<CtoSetupScreen> {
   late final TextEditingController _nameController;
   late String _avatarId;
+
+  /// Tanıtımda seçilen başlangıç senaryosu.
+  String _scenarioId = GameState.defaultScenarioId;
 
   @override
   void initState() {
@@ -52,6 +56,12 @@ class _CtoSetupScreenState extends ConsumerState<CtoSetupScreen> {
     if (!mounted) return;
 
     if (widget.isOnboarding) {
+      // Senaryo tanıtımda seçiliyor; oyun bu seçimle başlıyor.
+      ref
+          .read(gameControllerProvider.notifier)
+          .startNewGame(
+            scenario: scenarioById(_scenarioId) ?? kDefaultScenario,
+          );
       await ref.read(onboardingProvider.notifier).complete();
       if (!mounted) return;
     }
@@ -130,6 +140,26 @@ class _CtoSetupScreenState extends ConsumerState<CtoSetupScreen> {
                     ],
                   ),
                   const SizedBox(height: AppDimens.gapLg),
+
+                  if (widget.isOnboarding) ...[
+                    SectionLabel(strings[StringKey.scenarioLabel]),
+                    Text(
+                      strings[StringKey.scenarioSheetSubtitle],
+                      style: textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppDimens.gapMd),
+                    for (final scenario in kStartScenarios) ...[
+                      ScenarioOption(
+                        scenario: scenario,
+                        selected: scenario.id == _scenarioId,
+                        onTap: () {
+                          ref.read(hapticsProvider).selection();
+                          setState(() => _scenarioId = scenario.id);
+                        },
+                      ),
+                      const SizedBox(height: AppDimens.gapMd),
+                    ],
+                  ],
                 ],
               ),
             ),

@@ -22,6 +22,7 @@ export 'sheets/glossary_sheet.dart';
 export 'sheets/hint_sheet.dart';
 export 'sheets/hire_sheet.dart';
 export 'sheets/objective_sheet.dart';
+export 'sheets/scenario_sheet.dart';
 export 'sheets/sheet_scaffold.dart';
 export 'sheets/sprint_result_sheet.dart';
 export 'stat_bar.dart';

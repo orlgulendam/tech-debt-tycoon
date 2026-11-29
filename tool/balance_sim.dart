@@ -60,20 +60,38 @@ void main(List<String> args) {
     );
   }
 
+  // Senaryolar: ucu kapali olan var mi?
+  print(
+    '\n${'Senaryo'.padRight(20)}${'Dengeli'.padLeft(10)}'
+    '${'Medyan'.padLeft(8)}   Kaybetme nedenleri',
+  );
+  print('-' * 70);
+  for (final scenario in kStartScenarios) {
+    final result = _run(_balanced, games, scenario: scenario);
+    print(
+      '${scenario.name.padRight(20)}'
+      '${'${(result.winRate * 100).toStringAsFixed(1)}%'.padLeft(10)}'
+      '${'${result.medianWeeks}'.padLeft(8)}'
+      '   ${result.lossSummary}',
+    );
+  }
+
   print('\nKazanma eşiği: ${GameState.winValuation}\$');
   print('Hedef: kazanan oyunlar 25-40 hafta arası, kazanma oranı stratejiye');
   print('göre belirgin biçimde değişsin (kötü strateji kaybetsin).');
 }
 
 /// Tek bir stratejiyle [games] oyun koşturur.
-_Result _run(Strategy strategy, int games) {
+_Result _run(Strategy strategy, int games, {StartScenario? scenario}) {
   final weeksOnWin = <int>[];
   final losses = <LossReason, int>{};
   var wins = 0;
 
   for (var i = 0; i < games; i++) {
     final random = Random(i);
-    var state = GameState.newGame();
+    var state = scenario == null
+        ? GameState.newGame()
+        : GameState.fromScenario(scenario);
     var guard = 0;
 
     while (state.isPlaying && guard++ < 500) {

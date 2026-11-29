@@ -20,6 +20,7 @@ class ActionCard extends StatelessWidget {
     this.lockedReason,
     this.highlighted = false,
     this.onLockedTap,
+    this.echoWarning,
   });
 
   /// Gösterilecek aksiyon.
@@ -42,6 +43,14 @@ class ActionCard extends StatelessWidget {
   /// Kilitli kart sessiz kalmasın: oyuncu dokunduğunda bir şey olmadığını
   /// değil, **neden** olmadığını anlasın (titreşim + ekrandaki gerekçe).
   final VoidCallback? onLockedTap;
+
+  /// Bu aksiyonu bir kez daha oynamanın bilinen sonucu.
+  ///
+  /// Yalnızca oyuncunun **daha önce yaşadığı** bir yankı için doluyor.
+  /// İlk seferinde sürpriz olması gerekiyor — oyun bunu önceden
+  /// söylerse yine kartın üstündeki satırlara bakıp karar verilir.
+  /// İkinci seferden sonra saklamak ise haksızlık olur.
+  final String? echoWarning;
 
   bool get _locked => lockedReason != null;
 
@@ -100,6 +109,27 @@ class ActionCard extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (echoWarning != null && !_locked) ...[
+                  const SizedBox(height: AppDimens.gapSm),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.history_toggle_off,
+                        size: 13,
+                        color: AppColors.warning,
+                      ),
+                      const SizedBox(width: AppDimens.gapXs),
+                      Expanded(
+                        child: Text(
+                          echoWarning!,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.warning,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 if (_locked) ...[
                   const SizedBox(height: AppDimens.gapSm),
                   Row(

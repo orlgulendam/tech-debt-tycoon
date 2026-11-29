@@ -51,6 +51,8 @@ class GameState {
     this.pendingEventId,
     this.seenEventIds = const [],
     this.actionCounts = const {},
+    this.lastActionId,
+    this.actionStreak = 0,
     this.completedObjectiveIds = const [],
     this.storyFlags = const [],
     this.scheduledEvents = const {},
@@ -117,11 +119,12 @@ class GameState {
   ///   `seenChapterIds`.
   /// * 4 — görev katmanı: `actionCounts`, `completedObjectiveIds`.
   /// * 5 — rakip şirket: `rivalValuation`.
+  /// * 6 — aksiyon yankıları: `lastActionId`, `actionStreak`.
   ///
   /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
   /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
   /// okunur.
-  static const int schemaVersion = 5;
+  static const int schemaVersion = 6;
 
   // --- Durum alanları ----------------------------------------------------
 
@@ -184,6 +187,17 @@ class GameState {
   /// Hem görev koşulları hem de oyun sonu karnesindeki "nasıl oynadın"
   /// özeti bunu okuyor.
   final Map<String, int> actionCounts;
+
+  /// Son oynanan aksiyonun kimliği.
+  ///
+  /// Yankı (bkz. [ActionEcho]) mekanizması için: aynı kararı üst üste
+  /// vermek haftalar sonra geri dönüyor.
+  final String? lastActionId;
+
+  /// Son aksiyonun üst üste kaç hafta oynandığı.
+  ///
+  /// İlk oynanışta 1'dir. Farklı bir aksiyon seçilince 1'e döner.
+  final int actionStreak;
 
   /// Tamamlanmış görevlerin kimlikleri.
   final List<String> completedObjectiveIds;
@@ -314,6 +328,8 @@ class GameState {
     bool clearPendingEvent = false,
     List<String>? seenEventIds,
     Map<String, int>? actionCounts,
+    String? lastActionId,
+    int? actionStreak,
     List<String>? completedObjectiveIds,
     List<String>? storyFlags,
     Map<String, int>? scheduledEvents,
@@ -337,6 +353,8 @@ class GameState {
         : (pendingEventId ?? this.pendingEventId),
     seenEventIds: seenEventIds ?? this.seenEventIds,
     actionCounts: actionCounts ?? this.actionCounts,
+    lastActionId: lastActionId ?? this.lastActionId,
+    actionStreak: actionStreak ?? this.actionStreak,
     completedObjectiveIds: completedObjectiveIds ?? this.completedObjectiveIds,
     storyFlags: storyFlags ?? this.storyFlags,
     scheduledEvents: scheduledEvents ?? this.scheduledEvents,
@@ -361,6 +379,8 @@ class GameState {
     'pendingEventId': pendingEventId,
     'seenEventIds': seenEventIds,
     'actionCounts': actionCounts,
+    'lastActionId': lastActionId,
+    'actionStreak': actionStreak,
     'completedObjectiveIds': completedObjectiveIds,
     'storyFlags': storyFlags,
     'scheduledEvents': scheduledEvents,
@@ -420,6 +440,8 @@ class GameState {
                 if (entry.key is String) '${entry.key}': readInt(entry.value),
             }
           : const {},
+      lastActionId: json['lastActionId'] as String?,
+      actionStreak: readInt(json['actionStreak']),
       completedObjectiveIds: rawObjectives is List
           ? rawObjectives.whereType<String>().toList(growable: false)
           : const [],
@@ -459,11 +481,15 @@ class GameState {
       listEquals(other.storyFlags, storyFlags) &&
       listEquals(other.completedObjectiveIds, completedObjectiveIds) &&
       _mapEquals(other.actionCounts, actionCounts) &&
+      other.lastActionId == lastActionId &&
+      other.actionStreak == actionStreak &&
       listEquals(other.seenChapterIds, seenChapterIds) &&
       _mapEquals(other.scheduledEvents, scheduledEvents);
 
   @override
-  int get hashCode => Object.hash(
+  // Object.hash en fazla 20 argüman alıyor; durum alanları bunu
+  // geçtiği için liste alan hashAll kullanılıyor.
+  int get hashCode => Object.hashAll([
     week,
     budget,
     valuation,
@@ -482,9 +508,11 @@ class GameState {
     listHash(storyFlags),
     listHash(completedObjectiveIds),
     listHash(actionCounts.keys.toList()..sort()),
+    lastActionId,
+    actionStreak,
     listHash(seenChapterIds),
     listHash(scheduledEvents.keys.toList()..sort()),
-  );
+  ]);
 
   @override
   String toString() =>

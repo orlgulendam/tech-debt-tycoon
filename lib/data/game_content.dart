@@ -25,6 +25,7 @@ import 'characters.dart';
 import 'events.dart';
 import 'glossary.dart';
 
+export 'action_echoes.dart';
 export 'actions.dart';
 export 'chapters.dart';
 export 'characters.dart';

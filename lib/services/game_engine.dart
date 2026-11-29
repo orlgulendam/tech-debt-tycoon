@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../data/action_echoes.dart';
 import '../data/actions.dart';
 import '../data/chapters.dart';
 import '../data/events.dart';
@@ -221,6 +222,17 @@ abstract final class GameEngine {
       },
     );
 
+    // 1c) Aynı aksiyonun üst üste kaç kez oynandığı.
+    final streak = next.lastActionId == action.id ? next.actionStreak + 1 : 1;
+    next = next.copyWith(lastActionId: action.id, actionStreak: streak);
+
+    // 1d) Bu seri bir yankı tetikliyor mu? Tetiklediyse olay ileri bir
+    //     haftaya planlanır; sonucu bu hafta görünmez.
+    final echo = pendingEcho(next);
+    if (echo != null) {
+      next = scheduleEcho(next, echo);
+    }
+
     // 2) İşe alım: aday ekibe tekil bir kimlikle katılır.
     Employee? hiredEmployee;
     if (action.kind == GameActionKind.hire) {
@@ -398,6 +410,45 @@ abstract final class GameEngine {
       chance += GameBalance.highDebtEventBonus;
     }
     return min(GameBalance.maxEventChance, chance);
+  }
+
+  /// Durumdaki seriye uyan, henüz kurulmamış ilk yankı.
+  ///
+  /// Aynı yankı iki kez kurulmuyor: işaret bırakıldığı için seri devam
+  /// etse bile bir daha tetiklenmez. Aksi hâlde dördüncü, beşinci
+  /// haftada aynı olay üst üste planlanıyordu.
+  static ActionEcho? pendingEcho(GameState state) {
+    final lastActionId = state.lastActionId;
+    if (lastActionId == null) return null;
+
+    for (final echo in kActionEchoes) {
+      if (state.hasFlag(echo.id)) continue;
+      if (!echo.matches(
+        lastActionId: lastActionId,
+        actionStreak: state.actionStreak,
+        week: state.week,
+      )) {
+        continue;
+      }
+      return echo;
+    }
+    return null;
+  }
+
+  /// Yankıyı ileri bir haftaya planlar ve kurulduğunu işaretler.
+  static GameState scheduleEcho(GameState state, ActionEcho echo) {
+    final setsFlag = echo.setsFlag;
+    return state.copyWith(
+      scheduledEvents: {
+        ...state.scheduledEvents,
+        echo.eventId: state.week + echo.delayWeeks,
+      },
+      storyFlags: [
+        ...state.storyFlags,
+        echo.id,
+        if (setsFlag != null && !state.hasFlag(setsFlag)) setsFlag,
+      ],
+    );
   }
 
   /// Rakibin bu haftaki büyümesi (dolar).

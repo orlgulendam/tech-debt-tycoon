@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/game_content.dart';
 import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
@@ -82,6 +83,7 @@ class OfficeScreen extends ConsumerWidget {
                     action.id,
                 cost: GameEngine.actionCost(action),
                 lockedReason: _lockedReason(strings, state, action),
+                echoWarning: _echoWarning(strings, state, action),
                 onTap: () => _onAction(context, ref, action),
                 onLockedTap: () => ref.read(hapticsProvider).warning(),
               ),
@@ -97,6 +99,28 @@ class OfficeScreen extends ConsumerWidget {
   ///
   /// İşe alım aksiyonu hiç kilitlenmez: adaylardan en az biri uygun
   /// olabilir, karar sheet içinde veriliyor.
+  /// Bu aksiyonu bir kez daha oynamanın bilinen sonucu.
+  ///
+  /// Yalnızca oyuncunun daha önce yaşadığı yankılar için uyarı çıkıyor:
+  /// ilk sefer ders, sonrası bilinçli tercih. Seri henüz yankıyı
+  /// tetikleyecek uzunlukta değilse de susuyor — her hafta duran bir
+  /// uyarı uyarı olmaktan çıkar.
+  String? _echoWarning(AppStrings strings, GameState state, GameAction action) {
+    if (state.lastActionId != action.id) return null;
+
+    for (final echo in kActionEchoes) {
+      if (echo.actionId != action.id) continue;
+      // Bu yankı daha önce kurulmadıysa oyuncu sonucunu bilmiyor.
+      if (!state.hasFlag(echo.id)) continue;
+      // Bir sonraki sprint seriyi eşiğe taşıyor mu?
+      if (state.actionStreak + 1 < echo.streak) continue;
+      return strings.format(StringKey.actionEchoWarning, {
+        'count': '${state.actionStreak}',
+      });
+    }
+    return null;
+  }
+
   String? _lockedReason(
     AppStrings strings,
     GameState state,

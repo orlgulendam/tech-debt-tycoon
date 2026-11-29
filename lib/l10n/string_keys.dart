@@ -43,6 +43,7 @@ enum StringKey {
   officeRivalBehind,
   officeRivalGap,
   sprintRivalGrowth,
+  actionEchoWarning,
   officeAdvisorSectionTitle,
 
   // --- İpucu / danışman ---

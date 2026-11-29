@@ -928,6 +928,180 @@ const List<EventCard> kEventCards = [
       ),
     ],
   ),
+
+  // --- Aksiyon yankıları -------------------------------------------------
+  // Bunlar rastgele çıkmaz: oyuncunun aynı kararı üst üste vermesinin
+  // birkaç hafta gecikmeli sonucudur. Bkz. lib/data/action_echoes.dart.
+  EventCard(
+    id: 'event_echo_prod_incident',
+    title: 'Prod\'da Olay Var',
+    narration:
+        'Zeynep telefonda, arka planda klavye sesi: "İki hafta üst üste '
+        'testsiz feature çıktı. Şimdi ödeme akışında bir bug var ve '
+        'müşteriler iki kez ücretlendiriliyor. Üç saattir ayaktayım."',
+    speakerId: 'zeynep',
+    severity: EventSeverity.critical,
+    isFollowUp: true,
+    choices: [
+      EventChoice(
+        id: 'hotfix',
+        label: 'Hemen hotfix geç, sonra düşünürüz',
+        effect: GameEffect(
+          budgetDelta: -1500,
+          techDebtDelta: 8,
+          moraleDelta: -5,
+        ),
+        outcomeText:
+            'Yama geçildi, para iadeleri yapıldı. Hotfix\'in kendisi de '
+            'test edilmedi — ama bunu şimdilik kimse söylemiyor.',
+        outcomeSpeakerId: 'zeynep',
+      ),
+      EventChoice(
+        id: 'stop_and_fix',
+        label: 'Yayını durdur, kök nedeni bul',
+        effect: GameEffect(
+          revenueDelta: -400,
+          valuationDelta: -15000,
+          techDebtDelta: -12,
+          moraleDelta: 6,
+        ),
+        outcomeText:
+            'Bir hafta kaybettin. Karşılığında bu hatanın bir daha '
+            'çıkmayacağını biliyorsun; test kapsamı da ilk kez arttı.',
+        outcomeSpeakerId: 'zeynep',
+        resolvesCrisis: true,
+      ),
+      EventChoice(
+        id: 'blame_process',
+        label: 'Ekibe "daha dikkatli olun" de',
+        effect: GameEffect(techDebtDelta: 5, moraleDelta: -14),
+        outcomeText:
+            'Dikkat bir süreç değil. Hata yine çıkacak; ama bu sefer '
+            'kimse sana haber vermeyecek.',
+        outcomeSpeakerId: 'elif',
+      ),
+    ],
+  ),
+
+  EventCard(
+    id: 'event_echo_test_infra',
+    title: 'Test Altyapısı Oturdu',
+    narration:
+        'Zeynep ekranı çeviriyor: "Üç haftadır düzgün yazıyoruz ve bir şey '
+        'oldu: CI artık hataları biz görmeden yakalıyor. Bu noktadan sonra '
+        'hız ucuzladı."',
+    speakerId: 'zeynep',
+    severity: EventSeverity.positive,
+    isFollowUp: true,
+    choices: [
+      EventChoice(
+        id: 'invest_more',
+        label: 'Üstüne koy: pipeline\'ı hızlandır',
+        effect: GameEffect(
+          budgetDelta: -1200,
+          revenueDelta: 300,
+          techDebtDelta: -10,
+          moraleDelta: 8,
+        ),
+        outcomeText:
+            'Build süresi yarıya indi. Küçük bir şey gibi duruyor ama '
+            'günde on kez bekleyen bir ekip için değil.',
+        outcomeSpeakerId: 'zeynep',
+      ),
+      EventChoice(
+        id: 'cash_in',
+        label: 'Güzel. Şimdi bu hızla feature çıkaralım',
+        effect: GameEffect(
+          revenueDelta: 900,
+          valuationDelta: 22000,
+          techDebtDelta: 4,
+        ),
+        outcomeText:
+            'Kazanılan hız feature\'a gitti. Doğru karar — altyapı zaten '
+            'bunun için vardı.',
+        outcomeSpeakerId: 'mert',
+      ),
+    ],
+  ),
+
+  EventCard(
+    id: 'event_echo_investor_impatient',
+    title: 'Yatırımcı Arıyor',
+    narration:
+        'Mert kapıyı kapatıyor: "Yatırımcı aradı. Üç haftadır changelog\'a '
+        'tek satır girmemişiz. \'İçeride ne oluyor\' diye soruyor ve iyi '
+        'niyetli sormuyor."',
+    speakerId: 'mert',
+    severity: EventSeverity.warning,
+    isFollowUp: true,
+    choices: [
+      EventChoice(
+        id: 'show_the_work',
+        label: 'Teknik borcu anlat, rakamla göster',
+        effect: GameEffect(valuationDelta: 12000, moraleDelta: 5),
+        outcomeText:
+            'Grafikleri gördü: hata oranı düşmüş, build hızlanmış. '
+            '"Tamam" dedi. Teknik borcu anlatmak da bir beceri.',
+        outcomeSpeakerId: 'mert',
+        resolvesCrisis: true,
+      ),
+      EventChoice(
+        id: 'promise_speed',
+        label: 'Söz ver: önümüzdeki hafta çıkıyoruz',
+        effect: GameEffect(
+          valuationDelta: -8000,
+          techDebtDelta: 10,
+          moraleDelta: -8,
+        ),
+        outcomeText:
+            'Söz verildi. Şimdi ekip o sözü tutmak için yine kestirmeden '
+            'gidecek. Döngü böyle başlıyor.',
+        outcomeSpeakerId: 'zeynep',
+      ),
+    ],
+  ),
+
+  EventCard(
+    id: 'event_echo_perk_expectation',
+    title: 'Alışılan İyilik',
+    narration:
+        'Elif alçak sesle: "İki hafta üst üste ekip etkinliği yaptık. '
+        'Güzeldi. Ama artık bunu bir hak olarak görüyorlar — bu hafta '
+        'olmayınca soran oldu."',
+    speakerId: 'elif',
+    severity: EventSeverity.warning,
+    isFollowUp: true,
+    choices: [
+      EventChoice(
+        id: 'make_it_policy',
+        label: 'Kurumsallaştır: aylık, bütçeli, belli',
+        effect: GameEffect(budgetDelta: -2000, moraleDelta: 10),
+        outcomeText:
+            'Belirsiz iyilik beklenti üretir, belirli iyilik güven. '
+            'Takvime girdi, tartışma bitti.',
+        outcomeSpeakerId: 'elif',
+      ),
+      EventChoice(
+        id: 'back_to_work',
+        label: 'Bu hafta yok, işe dönüyoruz',
+        effect: GameEffect(moraleDelta: -10),
+        outcomeText:
+            'Moral biraz düştü. Para harcamadın ama biriktirdiğin iyi '
+            'niyetin bir kısmını harcadın.',
+        outcomeSpeakerId: 'elif',
+      ),
+      EventChoice(
+        id: 'ask_them',
+        label: 'Ekibe sor: asıl ne istiyorsunuz?',
+        effect: GameEffect(moraleDelta: 14, techDebtDelta: -4),
+        outcomeText:
+            'Pizza istemiyorlarmış. Toplantısı az bir gün istiyorlarmış. '
+            'Bedava çıktı ve en çok işe yarayan bu oldu.',
+        outcomeSpeakerId: 'elif',
+        resolvesCrisis: true,
+      ),
+    ],
+  ),
 ];
 
 /// Kimlikten olay kartı bulur; bulunamazsa `null` döner.

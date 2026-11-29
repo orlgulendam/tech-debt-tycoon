@@ -491,17 +491,21 @@ void main() {
       }
     });
 
-    test('her takip kartına en az bir seçimden ulaşılabiliyor', () {
+    test('her takip kartına bir yoldan ulaşılabiliyor', () {
+      // Takip kartları havuza girmediği için onlara yalnızca iki yoldan
+      // gelinebilir: bir olay seçeneğinin planlaması ya da bir aksiyon
+      // yankısı. İkisine de bağlı olmayan kart ölü içeriktir.
       final scheduled = <String>{
         for (final card in kEventCards)
           for (final choice in card.choices)
             if (choice.schedulesEventId != null) choice.schedulesEventId!,
+        for (final echo in kActionEchoes) echo.eventId,
       };
       for (final card in kEventCards.where((c) => c.isFollowUp)) {
         expect(
           scheduled,
           contains(card.id),
-          reason: '${card.id} hiçbir seçim tarafından planlanmıyor',
+          reason: '${card.id} ne bir seçimden ne de bir yankıdan ulaşılıyor',
         );
       }
     });

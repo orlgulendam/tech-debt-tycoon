@@ -904,6 +904,116 @@ void main() {
     });
   });
 
+  group('aksiyon yankıları', () {
+    GameState playTwice(GameState from, GameAction action, {int times = 2}) {
+      var state = from;
+      for (var i = 0; i < times && state.isPlaying; i++) {
+        state = GameEngine.playSprint(state, action, random: Random(3)).state;
+        // Bekleyen kart sonraki sprint'i engelliyor; seriyi ölçmek için
+        // temizliyoruz.
+        state = state.copyWith(clearPendingEvent: true);
+      }
+      return state;
+    }
+
+    test('bütün yankılar gerçek aksiyon ve takip kartına bağlı', () {
+      expect(actionEchoesAreValid(), isTrue);
+    });
+
+    test('aynı aksiyon üst üste oynanınca seri artar', () {
+      final state = playTwice(GameState.newGame(), kCleanCodeAction);
+
+      expect(state.lastActionId, kCleanCodeAction.id);
+      expect(state.actionStreak, 2);
+    });
+
+    test('farklı aksiyon seçilince seri sıfırlanır', () {
+      var state = playTwice(GameState.newGame(), kCleanCodeAction);
+      state = GameEngine.playSprint(
+        state,
+        kRefactorAction,
+        random: Random(3),
+      ).state;
+
+      expect(state.lastActionId, kRefactorAction.id);
+      expect(state.actionStreak, 1);
+    });
+
+    test('iki hafta üst üste feature çıkarmak prod olayı planlar', () {
+      final state = playTwice(GameState.newGame(), kShipFeatureAction);
+
+      expect(state.scheduledEvents, contains('event_echo_prod_incident'));
+      expect(state.hasFlag('rushed_releases'), isTrue);
+    });
+
+    test('yankı aynı hafta değil, ileri bir haftaya planlanır', () {
+      final state = playTwice(GameState.newGame(), kShipFeatureAction);
+
+      expect(
+        state.scheduledEvents['event_echo_prod_incident'],
+        greaterThan(state.week),
+      );
+    });
+
+    test('tek hafta feature çıkarmak yankı tetiklemez', () {
+      final state = GameEngine.playSprint(
+        GameState.newGame(),
+        kShipFeatureAction,
+        random: Random(3),
+      ).state;
+
+      expect(
+        state.scheduledEvents,
+        isNot(contains('event_echo_prod_incident')),
+      );
+    });
+
+    test('aynı yankı iki kez kurulmaz', () {
+      // Seri devam ediyor diye her hafta yeniden planlanmamalı. Temiz kod
+      // kullanılıyor: feature serisi altıncı haftada borçtan oyunu
+      // bitiriyor ve ölçmek istediğimiz şeye sıra gelmiyor.
+      var state = playTwice(GameState.newGame(), kCleanCodeAction, times: 4);
+      final scheduledWeek = state.scheduledEvents['event_echo_test_infra'];
+      expect(scheduledWeek, isNotNull);
+
+      state = GameEngine.playSprint(
+        state,
+        kCleanCodeAction,
+        random: Random(3),
+      ).state;
+
+      expect(state.scheduledEvents['event_echo_test_infra'], scheduledWeek);
+    });
+
+    test('üç hafta temiz kod yazmak ödül yankısı planlar', () {
+      final state = playTwice(GameState.newGame(), kCleanCodeAction, times: 3);
+
+      expect(state.scheduledEvents, contains('event_echo_test_infra'));
+      expect(state.hasFlag('test_culture'), isTrue);
+    });
+
+    test('planlanan yankı zamanı gelince kart olarak çıkar', () {
+      var state = playTwice(GameState.newGame(), kShipFeatureAction);
+      final due = state.scheduledEvents['event_echo_prod_incident']!;
+
+      state = state.copyWith(week: due);
+      final card = GameEngine.dueScheduledEvent(state);
+
+      expect(card, isNotNull);
+      expect(card!.id, 'event_echo_prod_incident');
+    });
+
+    test('yankı kartları rastgele havuza girmez', () {
+      // Bağlamı olmadan çıkarlarsa anlamsızlar.
+      for (final echo in kActionEchoes) {
+        expect(
+          eventCardsAvailableAt(99).map((c) => c.id),
+          isNot(contains(echo.eventId)),
+        );
+      }
+    });
+  });
+
   group('rakip şirket', () {
     test('her sprint sonunda rakip büyür', () {
       final before = GameState.newGame();
@@ -1050,6 +1160,10 @@ void main() {
           kCleanCodeAction,
           random: noEvents,
         ).state;
+        // Üçüncü haftada temiz kod yankısı planlanıyor ve planlı olaylar
+        // rastgele çekilişi atlıyor; ölçmek istediğimiz borç birikimi
+        // için kartı kenara koyuyoruz.
+        state = state.copyWith(clearPendingEvent: true);
       }
       expect(state.techDebt, greaterThan(startDebt));
     });

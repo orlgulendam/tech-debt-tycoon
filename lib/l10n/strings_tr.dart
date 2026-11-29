@@ -40,6 +40,8 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.officeRivalBehind: 'Öndesin',
   StringKey.officeRivalGap: '{gap} fark',
   StringKey.sprintRivalGrowth: 'Rakibin büyümesi',
+  StringKey.actionEchoWarning:
+      'Bunu {count} hafta üst üste oynadın. Nasıl bittiğini biliyorsun.',
   StringKey.officeAdvisorSectionTitle: 'Danışman',
 
   // --- İpucu / danışman ---

@@ -27,6 +27,14 @@ class _HintSheetState extends ConsumerState<HintSheet> {
   bool _revealed = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Bu hafta zaten ödendiyse tavsiye kapalı gelmemeli: sheet'i
+    // kapatıp açmak ikinci kez ödetiyordu.
+    _revealed = ref.read(gameControllerProvider).hintPaidThisWeek;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final strings = ref.watch(stringsProvider);
     final hint = ref.watch(currentHintProvider);

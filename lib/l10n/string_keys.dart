@@ -57,6 +57,7 @@ enum StringKey {
   hintMetricLabel,
   hintFreeRemaining,
   hintNoFreeLeft,
+  hintAlreadyPaidThisWeek,
   hintWatchAdButton,
   hintAskButton,
   hintEverythingFine,
@@ -134,6 +135,10 @@ enum StringKey {
   levelMid,
   levelSenior,
   levelDevops,
+  roleJuniorPitch,
+  roleMidPitch,
+  roleSeniorPitch,
+  roleDevopsPitch,
 
   // --- Sözlük ekranı ---
   glossaryTitle,
@@ -178,6 +183,8 @@ enum StringKey {
   gameOverRestartButton,
   gameOverShareButton,
   gameOverShareFailed,
+  gameOverShareCopied,
+  gameOverShareDownloaded,
   gameOverScoreCardTitle,
   gameOverPlayStyle,
   gameOverShareSubject,

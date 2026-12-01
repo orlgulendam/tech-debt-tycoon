@@ -427,6 +427,7 @@ class _AdvisorRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
     final remaining = ref.watch(remainingHintsProvider);
+    final paidThisWeek = ref.watch(gameControllerProvider).hintPaidThisWeek;
     final accent = hint.isUrgent ? AppColors.danger : AppColors.good;
 
     return Card(
@@ -448,7 +449,10 @@ class _AdvisorRow extends ConsumerWidget {
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     Text(
-                      remaining > 0
+                      // Hak yakmadan görünsün: dokunmadan önce bilsin.
+                      paidThisWeek
+                          ? strings[StringKey.hintAlreadyPaidThisWeek]
+                          : remaining > 0
                           ? strings.format(StringKey.hintFreeRemaining, {
                               'count': '$remaining',
                             })

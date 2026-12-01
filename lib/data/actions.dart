@@ -90,26 +90,35 @@ GameAction? actionById(String id) {
 // `hiringCost` ile, haftalık maliyeti `weeklySalary` ile ifade edilir.
 
 /// Junior Developer — ucuz, hevesli, teknik borç üretir.
+///
+/// Moral katkısı bilinçli olarak yüksek: ekibe yeni ve istekli biri
+/// katılmak havayı değiştiriyor. Karşılığında ürettiği borç en yüksek.
 const Employee kJuniorHire = Employee(
   id: 'hire_junior',
   name: 'Junior Developer',
   title: 'Junior Developer',
   level: EmployeeLevel.junior,
   weeklySalary: 800,
-  revenueContribution: 450,
+  revenueContribution: 500,
   techDebtEffect: 3,
-  moraleEffect: 1,
+  moraleEffect: 2,
   iconId: 'junior',
 );
 
-/// Mid-level Developer — dengeli; borç üretmez, eritmez.
+/// Mid-level Developer — gelir makinesi.
+///
+/// Kartı eskiden iki tane sıfır gösteriyordu (borç 0, moral 0) ve
+/// oyuncuya "hiçbir şey vadetmiyor" gibi görünüyordu. Haklıydı: tek
+/// ayırt edici özelliği olan gelir bile Senior'dan daha kötü orandı.
+/// Artık **maaş başına en çok geliri** o getiriyor (0,93); borca ve
+/// morale dokunmaması bir eksik değil, kimliğinin parçası.
 const Employee kMidHire = Employee(
   id: 'hire_mid',
   name: 'Mid-level Developer',
   title: 'Mid-level Developer',
   level: EmployeeLevel.mid,
   weeklySalary: 1500,
-  revenueContribution: 1100,
+  revenueContribution: 1400,
   techDebtEffect: 0,
   moraleEffect: 0,
   iconId: 'mid',

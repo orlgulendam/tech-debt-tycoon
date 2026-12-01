@@ -53,6 +53,7 @@ class GameState {
     this.seenEventIds = const [],
     this.actionCounts = const {},
     this.scenarioId = defaultScenarioId,
+    this.lastHintWeek,
     this.lastActionId,
     this.actionStreak = 0,
     this.completedObjectiveIds = const [],
@@ -90,7 +91,7 @@ class GameState {
   ///
   /// Seninkinden yüksek: oyun "önde başlayıp korumaya" değil,
   /// "geriden gelip geçmeye" kuruluyor.
-  static const int initialRivalValuation = 70000;
+  static const int initialRivalValuation = 82000;
 
   /// Yüzde cinsinden ölçeklerin alt ve üst sınırı.
   static const int minPercent = 0;
@@ -126,11 +127,12 @@ class GameState {
   /// * 5 — rakip şirket: `rivalValuation`.
   /// * 6 — aksiyon yankıları: `lastActionId`, `actionStreak`.
   /// * 7 — başlangıç senaryoları: `scenarioId`.
+  /// * 8 — haftalık ipucu hakkı: `lastHintWeek`.
   ///
   /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
   /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
   /// okunur.
-  static const int schemaVersion = 7;
+  static const int schemaVersion = 8;
 
   // --- Durum alanları ----------------------------------------------------
 
@@ -194,6 +196,16 @@ class GameState {
   /// özeti bunu okuyor.
   final Map<String, int> actionCounts;
 
+  /// Danışmana en son hangi hafta soruldu.
+  ///
+  /// Kural: **bir hafta, bir ipucu hakkı.** Tavsiye tamamen o anki
+  /// durumdan türetiliyor; durum değişmediyse aynı cümle için ikinci
+  /// kez hak harcatmak oyuncuyu cezalandırmak olurdu.
+  final int? lastHintWeek;
+
+  /// Bu hafta danışmana zaten soruldu mu?
+  bool get hintPaidThisWeek => lastHintWeek == week;
+
   /// Bu oyunun başlangıç senaryosu.
   ///
   /// Karnede ve geçmiş kayıtlarda görünüyor: aynı değerlemeye %45
@@ -247,14 +259,16 @@ class GameState {
   /// Negatifse şirket her hafta para kaybediyor.
   int get netWeeklyCashFlow => weeklyRevenue + totalTeamRevenue - totalSalaries;
 
-  /// Ekibin her hafta duruma uygulanan toplam borç ve moral etkisi.
+  /// Ekibin **ham** haftalık borç ve moral katkıları.
   ///
   /// Nakit tarafı burada değil [netWeeklyCashFlow] içinde; bkz.
   /// [Employee.weeklyDebtMoraleEffect].
-  GameEffect get teamDebtMoraleEffect => team.fold(
-    GameEffect.none,
-    (total, employee) => total + employee.weeklyDebtMoraleEffect,
-  );
+  ///
+  /// Bunlar düz toplanmıyor — azalan verim uygulanıyor ve o kural
+  /// denge sabitlerine bağlı olduğu için motorda duruyor
+  /// (`GameEngine.teamEffect`). Model katmanı `lib/data`'yı bilmiyor.
+  Iterable<GameEffect> get rawTeamEffects =>
+      team.map((employee) => employee.weeklyDebtMoraleEffect);
 
   /// Unicorn hedefine ilerleme (0.0 - 1.0 arası).
   double get unicornProgress =>
@@ -359,6 +373,7 @@ class GameState {
     List<String>? seenEventIds,
     Map<String, int>? actionCounts,
     String? scenarioId,
+    int? lastHintWeek,
     String? lastActionId,
     int? actionStreak,
     List<String>? completedObjectiveIds,
@@ -385,6 +400,7 @@ class GameState {
     seenEventIds: seenEventIds ?? this.seenEventIds,
     actionCounts: actionCounts ?? this.actionCounts,
     scenarioId: scenarioId ?? this.scenarioId,
+    lastHintWeek: lastHintWeek ?? this.lastHintWeek,
     lastActionId: lastActionId ?? this.lastActionId,
     actionStreak: actionStreak ?? this.actionStreak,
     completedObjectiveIds: completedObjectiveIds ?? this.completedObjectiveIds,
@@ -412,6 +428,7 @@ class GameState {
     'seenEventIds': seenEventIds,
     'actionCounts': actionCounts,
     'scenarioId': scenarioId,
+    'lastHintWeek': lastHintWeek,
     'lastActionId': lastActionId,
     'actionStreak': actionStreak,
     'completedObjectiveIds': completedObjectiveIds,
@@ -474,6 +491,7 @@ class GameState {
             }
           : const {},
       scenarioId: json['scenarioId'] as String? ?? defaultScenarioId,
+      lastHintWeek: json['lastHintWeek'] as int?,
       lastActionId: json['lastActionId'] as String?,
       actionStreak: readInt(json['actionStreak']),
       completedObjectiveIds: rawObjectives is List
@@ -516,6 +534,7 @@ class GameState {
       listEquals(other.completedObjectiveIds, completedObjectiveIds) &&
       _mapEquals(other.actionCounts, actionCounts) &&
       other.scenarioId == scenarioId &&
+      other.lastHintWeek == lastHintWeek &&
       other.lastActionId == lastActionId &&
       other.actionStreak == actionStreak &&
       listEquals(other.seenChapterIds, seenChapterIds) &&
@@ -544,6 +563,7 @@ class GameState {
     listHash(completedObjectiveIds),
     listHash(actionCounts.keys.toList()..sort()),
     scenarioId,
+    lastHintWeek,
     lastActionId,
     actionStreak,
     listHash(seenChapterIds),

@@ -159,11 +159,14 @@ void main() {
       expect(state.totalTeamRevenue, 1850);
       // 2000 (temel gelir) + 1850 (ekip) - 3100 (maaşlar)
       expect(state.netWeeklyCashFlow, 750);
-      expect(state.teamDebtMoraleEffect.techDebtDelta, -1);
-      expect(state.teamDebtMoraleEffect.moraleDelta, 2);
-      // Ekip nakit akisi ayri hesaplanir, pasif etkiye karismaz.
-      expect(state.teamDebtMoraleEffect.budgetDelta, 0);
-      expect(state.teamDebtMoraleEffect.revenueDelta, 0);
+      // Ham katkılar: azalan verim motorda uygulanıyor, model yalnızca
+      // kişi başına etkiyi veriyor.
+      final raw = state.rawTeamEffects.toList();
+      expect(raw.map((e) => e.techDebtDelta), [3, -4]);
+      expect(raw.map((e) => e.moraleDelta), [1, 1]);
+      // Ekip nakit akışı ayrı hesaplanır, pasif etkiye karışmaz.
+      expect(raw.every((e) => e.budgetDelta == 0), isTrue);
+      expect(raw.every((e) => e.revenueDelta == 0), isTrue);
       expect(state.hasTeam, isTrue);
     });
 

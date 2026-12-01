@@ -11,7 +11,7 @@ o kararın bedelini sen ödüyorsun. Hedef: şirket değerlemesini
 | | |
 | --- | --- |
 | **Kazanma** | Değerleme 1.000.000$'a **rakipten önce** ulaşır (Unicorn 🦄) |
-| **Süre** | Dengeli oynarsan ortalama **27 hafta** |
+| **Süre** | Dengeli oynarsan ortalama **28 hafta** |
 | **Kaybetme** | Dört yoldan biri (aşağıda) |
 
 ### Rakip: Scaleflow
@@ -84,11 +84,21 @@ artar.** Başta haftada 3 puan, oyun ilerledikçe 8 puana kadar çıkar —
 kod tabanı büyüdükçe aynı özen daha az yetiyor.
 
 ### ❤️ Ekip Morali (%0–100)
-Ekibin hâli. Bir ölüm koşulundan çok bir **verimlilik vergisi**:
+Ekibin hâli — ve **her hafta kendiliğinden düşen** bir kaynak:
 
+- **Her hafta -1** doğal aşınma. Ekip 3 kişiyi geçince -2, 6 kişiyi
+  geçince -3: büyüyen ekibin koordinasyon maliyeti.
+- **Ekibin pasif moral katkısı %75'in üstünde işlemez.** İyi bir ekip
+  seni batmaktan korur, coşkuya çıkarmaz. O eşiğin üstüne çıkmak
+  bilinçli bir karar gerektirir (Ekip Motivasyonu, refactoring, bazı
+  olay seçenekleri).
 - **%70 altında** hem nakit girişin hem değerleme büyümen azalmaya
   başlar. %0'da üretkenlik 0,55 katına iner.
 - **%0'a düşerse ekip toplu istifa eder ve oyun biter.**
+
+> Üst üste feature çıkarmak morali eritir: her feature -6, üstüne
+> haftalık aşınma. Durmadan hız yapan ekip tükenir — simülasyonda
+> "hep hızlı git" oynayan oyuncuların **%67'si moralden** kaybediyor.
 
 > **Net Nakit Akışı** satırı en çok gözden kaçan sayıdır: gelir eksi
 > maaşlar. Negatifse her hafta para kaybediyorsun demektir.
@@ -188,25 +198,36 @@ her seferinde sunucuları yakar.
 
 ## 6. İşe alım
 
-Dört aday var. Her birinin haftalık maaşı, gelir katkısı ve **pasif
-teknik borç etkisi** farklı.
+Dört rol var ve **dördü de ayrı bir şeyde en iyi** — "her zaman doğru
+olan" bir seçim yok:
 
-| Aday | Maaş/hafta | Gelir/hafta | Teknik borç | Moral |
-| --- | --- | --- | --- | --- |
-| **Junior Developer** | 800$ | +450$ | `+%3` | `+%1` |
-| **Mid-level Developer** | 1.500$ | +1.100$ | `%0` | `%0` |
-| **Senior Developer** | 2.600$ | +2.000$ | `-%2` | `+%2` |
-| **DevOps Engineer** | 2.300$ | +1.400$ | `-%4` | `+%1` |
+| Rol | Maaş | Gelir | Borç | Moral | Neden alınır |
+| --- | --- | --- | --- | --- | --- |
+| **Junior** | 800$ | 500$ | **+3** | **+2** | En ucuzu ve ekibe en çok moral katanı. Karşılığında en çok borcu da o üretir |
+| **Mid** | 1.500$ | **1.400$** | 0 | 0 | **Gelir makinesi**: maaş başına en çok geliri o getirir (0,93). Borca ve morale dokunmaz |
+| **Senior** | 2.600$ | 2.000$ | -2 | +2 | Her işi yapar. Ekibin en pahalı üyesi |
+| **DevOps** | 2.300$ | 1.400$ | **-4** | +1 | Teknik borcu en hızlı eriten rol |
 
-İşe alımın tek seferlik maliyeti **iki haftalık maaştır** (ilan,
-görüşme, ekipman).
+İşe alımın tek seferlik maliyeti haftalık maaşın iki katıdır.
 
-Dikkat: Junior ucuzdur ama **teknik borç üretir**. Senior ve DevOps
-pahalıdır ama borcu **eritirler** — yani kendilerini amorti edebilirler.
-Ekip sayfasındaki "Haftalık net" satırı her çalışanın gerçek bilançosunu
-gösterir.
+### Aynı rolden çok almak işe yaramıyor
 
----
+Pasif etkilerde **azalan verim** var: en güçlü katkı tam sayılır,
+ikincisi %60'ı, üçüncüsü %35'i, dördüncüsü %20'si kadar.
+
+| DevOps sayısı | Borç etkisi |
+| --- | --- |
+| 1 | -4 |
+| 2 | -6 |
+| 3 | -7 |
+| 4 | -8 |
+
+Üstüne, **ekip büyüdükçe teknik borcun doğal artışı da büyüyor** (her
+3 kişiye +1). Daha çok mühendis, daha çok kod, daha çok borç.
+
+Bunlar bir denge yaması değil, bir ders: tek bir rolü istifleyerek
+teknik borcu "kapatamazsın". Dört DevOps'la borcu dizginleyebilirsin
+ama haftada 9.200$ maaş öderken büyüyemezsin.
 
 ## 7. Bölümler ve sonuçlar
 
@@ -289,6 +310,10 @@ kritik sorununu ve ne yapman gerektiğini söyler.
 - Her oyunda **3 ücretsiz ipucu** hakkın var.
 - Hak, paneli açtığında değil **"Danışmana sor"a bastığında** harcanır —
   yanlışlıkla açıp kapatmak hak yakmaz.
+- **Bir hafta, bir hak.** Aynı hafta ikinci kez sorarsan hak harcanmaz
+  ve aynı tavsiye açık gelir. Tavsiye zaten o anki durumdan türetiliyor;
+  durum değişmediyse aynı cümle için ikinci kez ödemek anlamsız olurdu.
+  Danışman satırı "Bu hafta zaten sordun" yazar.
 - Haklar bitince reklam izleyip danışman tutabilirsin (her reklam +1 hak).
 - Danışmanın önerdiği aksiyon kartı ofis ekranında yeşil çerçeveyle
   **vurgulanır**.

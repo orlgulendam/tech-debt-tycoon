@@ -17,10 +17,18 @@ class EmployeeCard extends ConsumerWidget {
     this.onHire,
     this.hireCost,
     this.affordable = true,
+    this.showPitch = false,
   });
 
   /// Gösterilecek çalışan ya da aday.
   final Employee employee;
+
+  /// Rolün tek satırlık tanıtımı gösterilsin mi?
+  ///
+  /// İşe alım listesinde açık (oyuncu rolü seçerken ne aldığını
+  /// bilsin), ekip listesinde kapalı (orada kişi zaten alınmış, tekrar
+  /// tanıtmak gürültü).
+  final bool showPitch;
 
   /// Doluysa kart bir "işe al" butonu gösterir.
   final VoidCallback? onHire;
@@ -73,6 +81,14 @@ class EmployeeCard extends ConsumerWidget {
                 ),
               ],
             ),
+            // Rolün neden var olduğu: sayılardan önce bir cümle.
+            if (showPitch) ...[
+              const SizedBox(height: AppDimens.gapSm),
+              Text(
+                strings[employee.level.pitchKey],
+                style: textTheme.bodySmall,
+              ),
+            ],
             const SizedBox(height: AppDimens.gapMd),
             _StatLine(
               label: strings[StringKey.teamSalaryLabel],

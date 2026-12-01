@@ -47,7 +47,11 @@ dependencies:
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   share_plus: ^13.3.1
-  path_provider: ^2.1.6
+
+  # Yalnizca web'de kullaniliyor: paylasim penceresi olmayan
+  # tarayicilarda karne gorselini indirmek icin (kosullu import).
+  # Zaten transitive bagimlilikti; dogrudan yazmak yeni paket getirmiyor.
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:

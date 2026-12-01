@@ -81,8 +81,8 @@ Testler iki gruba ayrılıyor:
 
 | Komut | Kapsam | Adet |
 | --- | --- | --- |
-| `dart test` | Saf Dart: modeller, statik veri, oyun motoru, ipucu algoritması, kayıt servisi, Riverpod provider'ları | 297 |
-| `flutter test` | Yukarıdakilerin hepsi + widget testleri | 334 |
+| `dart test` | Saf Dart: modeller, statik veri, oyun motoru, ipucu algoritması, kayıt servisi, Riverpod provider'ları | 308 |
+| `flutter test` | Yukarıdakilerin hepsi + widget testleri | 347 |
 
 Model, motor, servis ve **provider** katmanlarının hiçbiri Flutter'a bağımlı
 değil, bu yüzden oyunun bütün mantığı motor başlatılmadan koşuyor — CI'da
@@ -163,17 +163,27 @@ uzunluğunu ve kaybetme nedenlerini raporluyor:
 dart run tool/balance_sim.dart 3000
 ```
 
-Mevcut ayarlarla ölçülen sonuç (3000 oyun/strateji):
+Mevcut ayarlarla ölçülen sonuç (4000 oyun/strateji):
 
 | Strateji | Kazanma | Medyan hafta | Kaybetme nedenleri |
 | --- | --- | --- | --- |
 | Sadece feature çıkar | %0 | – | borç %100 |
-| Dengeli oyun | %99,8 | 27 | – |
-| İpucunu dinle | %97,9 | 27 | borç %2 |
-| Rastgele | %55,7 | 35 | borç %42, iflas %3 |
+| Dengeli oyun | %70,4 | 28 | rakip %29 |
+| İpucunu dinle | %68 | 28 | rakip %30 |
+| Hep DevOps al | %28,8 | 26 | **moral %67**, iflas %3 |
+| Rastgele | %1,8 | 29 | rakip %51, borç %44 |
+
+Son satırdan bir öncesi bir oyuncu geri bildiriminden doğdu: "hep DevOps
+aldım, hiç zorlanmadım". Ölçüm haklı çıkardı — o strateji **%90
+kazanıyordu** ve kaybettiği oyunlarda bile sebep borç değildi, çünkü
+pasif borç azaltma sınırsız istifleniyordu. Azalan verim, ekiple büyüyen
+borç artışı ve moralin doğal aşınması eklendikten sonra %28,8'e indi ve
+artık asıl olarak **moralden** kaybediyor: durmadan hız yapan ekip
+tükeniyor.
 
 Tasarım hedefi: teknik borcu yok sayan oyuncu **her zaman** kaybetsin,
-bilinçli oyuncu 25-40 haftada kazansın. İlerlemenin ana motoru tek tek
+tek bir rolü istifleyerek oyun kapatılamasın, bilinçli oyuncu 25-40
+haftada kazansın. İlerlemenin ana motoru tek tek
 aksiyonlar değil **gelir**: değerleme her hafta gelirin bir katı kadar
 büyüyor ve bu büyüme teknik borç ile moral çarpanlarıyla ölçekleniyor —
 yani dört kaynak birbirine bağlı.

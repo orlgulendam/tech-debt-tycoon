@@ -41,7 +41,30 @@ void main() {
   group('başlatma ve devam ettirme', () {
     test('kayıt yoksa yeni oyun başlar', () {
       final h = harness();
-      expect(h.container.read(gameControllerProvider), GameState.newGame());
+      final state = h.container.read(gameControllerProvider);
+
+      // Aday havuzu dışında her şey yeni oyunun kendisi; havuz
+      // controller tarafından dolduruluyor.
+      expect(state.copyWith(candidates: const []), GameState.newGame());
+    });
+
+    test('yeni oyunda aday havuzu dolu başlar', () {
+      final h = harness();
+      final state = h.container.read(gameControllerProvider);
+
+      expect(state.availableCandidates(), hasLength(CandidateMarket.poolSize));
+    });
+
+    test('aday pazarından önceki kayıtlar açılınca havuz dolar', () {
+      // Şema 9 öncesi kayıtlarda aday yok; işe alım ekranı boş
+      // açılmamalı.
+      final old = GameState.newGame().copyWith(week: 12, candidates: const []);
+      final h = harness(saved: old);
+
+      expect(
+        h.container.read(gameControllerProvider).availableCandidates(),
+        hasLength(CandidateMarket.poolSize),
+      );
     });
 
     test('kayıtlı oyun varsa kaldığı haftadan devam eder', () {
@@ -52,8 +75,9 @@ void main() {
         team: [kSeniorHire.copyWith(id: 's1')],
       );
       final h = harness(saved: saved);
+      final state = h.container.read(gameControllerProvider);
 
-      expect(h.container.read(gameControllerProvider), saved);
+      expect(state.copyWith(candidates: const []), saved);
     });
 
     test('karar bekleyen olay kartı kayıttan geri gelir', () {

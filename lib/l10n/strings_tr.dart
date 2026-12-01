@@ -173,6 +173,31 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.roleSeniorPitch:
       'Her işi yapar: gelir getirir, borcu eritir, morali yükseltir. '
       'Ekibin en pahalı üyesi.',
+  StringKey.traitFromRival: 'Scaleflow\'dan geliyor',
+  StringKey.traitFastLearner: 'Hızlı öğreniyor',
+  StringKey.traitStar: 'Yıldız',
+  StringKey.traitBurnedOut: 'Tükenmiş',
+  StringKey.candidateWeeksLeft: '{count} hafta içinde gidiyor',
+  StringKey.candidateLastWeek: 'Son hafta!',
+  StringKey.candidateAsking: 'İstediği maaş',
+  StringKey.candidatePromotes: '{count} hafta sonra Mid\'e yükselir',
+  StringKey.candidateEmptyPool:
+      'Şu an başvuran yok. Haftaya yeni adaylar gelecek.',
+  StringKey.offerSheetTitle: 'Teklif',
+  StringKey.offerAccept: 'İstediğini öde',
+  StringKey.offerAcceptHint: 'Kesin kabul eder.',
+  StringKey.offerHaggle: 'Pazarlık et',
+  StringKey.offerHaggleHint:
+      'Daha ucuz — ama kabul etmezse başka şirkete gider. Hafta '
+      'harcanmaz, aday gider.',
+  StringKey.offerGenerous: 'Yüksek teklif',
+  StringKey.offerGenerousHint:
+      'Kesin kabul eder ve ekip bunu duyar: moral yükselir.',
+  StringKey.offerRejected:
+      '{name} teklifi kabul etmedi ve başka şirkete gitti.',
+  StringKey.offerAccepted: '{name} ekibe katıldı.',
+  StringKey.sprintCandidateLeft: '{name} başka şirkete gitti',
+  StringKey.sprintPromotion: '{name} Mid seviyesine yükseldi',
   StringKey.roleDevopsPitch:
       'Teknik borcu en hızlı eriten rol. İkincisi birincisi kadar '
       'fayda vermiyor; bir ordu kurmak sorunu çözmüyor.',

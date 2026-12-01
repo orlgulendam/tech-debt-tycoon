@@ -675,15 +675,23 @@ void main() {
       await tester.tap(find.text(strings[StringKey.teamHireButton]));
       await tester.pumpAndSettle();
 
-      // Adayların hepsi listelenmeli.
-      for (final candidate in kHireOptions) {
-        expect(find.text(candidate.name), findsOneWidget, reason: candidate.id);
-      }
+      // Artık sabit dört unvan değil, üretilmiş kişiler var. Havuz
+      // kayda ilk aksiyonla giriyor, bu yüzden ekrandan sayıyoruz.
+      expect(
+        find.byType(EmployeeCard),
+        findsNWidgets(CandidateMarket.poolSize),
+      );
 
-      // İlk adayın "işe al" butonuna bas.
+      // İlk adayın "işe al" butonuna bas: teklif sayfası açılmalı.
       await tester.tap(
         find.textContaining(strings[StringKey.teamHireButton]).last,
       );
+      await tester.pumpAndSettle();
+
+      expect(find.text(strings[StringKey.offerSheetTitle]), findsOneWidget);
+
+      // İstediğini öde: kesin kabul.
+      await tester.tap(find.text(strings[StringKey.offerAccept]));
       await tester.pumpAndSettle();
 
       expect(storage.loadGameState()!.team, hasLength(1));
@@ -747,6 +755,9 @@ void main() {
       await tester.tap(
         find.textContaining(strings[StringKey.teamHireButton]).last,
       );
+      await tester.pumpAndSettle();
+      // İşe alım artık teklifle yapılıyor.
+      await tester.tap(find.text(strings[StringKey.offerAccept]));
       await tester.pumpAndSettle();
       await tester.tap(find.text(strings[StringKey.sprintResultContinue]));
       await tester.pumpAndSettle();

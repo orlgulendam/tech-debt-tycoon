@@ -1,3 +1,4 @@
+import 'candidate.dart';
 import 'employee.dart';
 import 'event_card.dart';
 import 'event_choice.dart';
@@ -21,6 +22,8 @@ class SprintResult {
     required this.revenueCollected,
     required this.valuationGrowth,
     required this.rivalGrowth,
+    this.lostCandidates = const [],
+    this.promoted = const [],
     this.hiredEmployee,
     this.triggeredEvent,
   });
@@ -60,6 +63,15 @@ class SprintResult {
   /// kazancını rakibinkiyle yan yana görmeden yarışta olduğunu
   /// hissetmiyor.
   final int rivalGrowth;
+
+  /// Bu hafta süresi dolup başka şirkete giden adaylar.
+  ///
+  /// Hafta özetinde söyleniyor: beklemenin bedeli görünmezse
+  /// bedel değildir.
+  final List<Candidate> lostCandidates;
+
+  /// Bu hafta bir üst seviyeye yükselen çalışanlar.
+  final List<Employee> promoted;
 
   /// İşe alım yapıldıysa ekibe katılan çalışan.
   final Employee? hiredEmployee;

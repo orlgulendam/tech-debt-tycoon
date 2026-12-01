@@ -1,8 +1,11 @@
 import 'package:riverpod/riverpod.dart';
 
+import '../data/actions.dart';
+import '../data/candidate_market.dart';
 import '../data/game_balance.dart';
 import '../models/models.dart';
 import '../services/ad_service.dart';
+import '../services/candidate_service.dart';
 import '../services/game_engine.dart';
 import 'app_providers.dart';
 
@@ -20,8 +23,30 @@ class GameController extends Notifier<GameState> {
   @override
   GameState build() {
     // Kayıtlı oyun varsa oradan devam et, yoksa yeni oyun başlat.
-    return ref.read(storageServiceProvider).loadGameState() ??
-        GameState.newGame();
+    final loaded =
+        ref.read(storageServiceProvider).loadGameState() ?? GameState.newGame();
+    // build() kayıt yazmıyor: havuz ilk aksiyonla birlikte kayda
+    // giriyor. Burada kaydetmek Notifier'ın kurulumunu yan etkili
+    // yapardı ve her oyunun ilk karesinde fazladan bir yazma olurdu.
+    return _withCandidates(loaded);
+  }
+
+  /// Aday havuzu eksikse doldurur.
+  ///
+  /// Hem yeni oyunda hem de aday pazarından önce kaydedilmiş eski
+  /// oyunlarda gerekiyor: şema 9 öncesi kayıtlarda havuz yok ve işe
+  /// alım ekranı boş açılırdı.
+  GameState _withCandidates(GameState state) {
+    if (!state.isPlaying) return state;
+    if (state.availableCandidates().length >= CandidateMarket.poolSize) {
+      return state;
+    }
+    return state.copyWith(
+      candidates: CandidateService.refresh(
+        state,
+        ref.read(randomProvider),
+      ).pool,
+    );
   }
 
   /// Son oynanan sprint'in sonucu.
@@ -71,7 +96,11 @@ class GameController extends Notifier<GameState> {
   /// karar bekleyen bir olay varsa hiçbir şey yapmaz ve `null` döner; UI
   /// bu durumları zaten butonu kilitleyerek engelliyor, ama durum
   /// yarışlarına karşı sessiz ve güvenli davranıyoruz.
-  SprintResult? playSprint(GameAction action, {Employee? hire}) {
+  SprintResult? playSprint(
+    GameAction action, {
+    Employee? hire,
+    GameEffect offerBonus = GameEffect.none,
+  }) {
     if (!state.isPlaying || state.hasPendingEvent) return null;
     if (action.requiresHireSelection && hire == null) return null;
     if (!GameEngine.canAfford(state, action, hire: hire)) return null;
@@ -80,6 +109,7 @@ class GameController extends Notifier<GameState> {
       state,
       action,
       hire: hire,
+      extraEffect: offerBonus,
       random: ref.read(randomProvider),
     );
 
@@ -157,6 +187,59 @@ class GameController extends Notifier<GameState> {
     return outcome;
   }
 
+  /// Bir adaya teklif yapar.
+  ///
+  /// Kabul edilirse o hafta işe alım sprint'i oynanır. **Pazarlık
+  /// reddedilirse hafta harcanmaz, aday gider**: pazarlık bir bahis,
+  /// ama bedeli kaybedilen hafta değil kaybedilen kişi. İkisini birden
+  /// almak aynı kararı iki kez cezalandırmak olurdu.
+  OfferResult makeOffer(Candidate candidate, OfferKind kind) {
+    final result = CandidateService.evaluateOffer(
+      state: state,
+      candidate: candidate,
+      kind: kind,
+      random: ref.read(randomProvider),
+    );
+
+    // Sonuç ne olursa olsun aday havuzdan çıkıyor.
+    final remaining = state.candidates
+        .where((c) => c.id != candidate.id)
+        .toList(growable: false);
+
+    if (!result.accepted) {
+      _commit(state.copyWith(candidates: remaining));
+      return result;
+    }
+
+    state = state.copyWith(candidates: remaining);
+    playSprint(
+      kHireAction,
+      hire: result.hired,
+      offerBonus: _offerBonus(candidate, result),
+    );
+    return result;
+  }
+
+  /// Teklifin oyun durumuna ek etkisi.
+  ///
+  /// Rakipten gelen biri rakibi zayıflatıyor; cömert teklif ekibe
+  /// mesaj veriyor. İkisi de işe alımın kendi etkisinden ayrı.
+  GameEffect _offerBonus(Candidate candidate, OfferResult result) {
+    var effect = GameEffect.none;
+
+    if (candidate.trait == CandidateTrait.fromRival) {
+      effect =
+          effect +
+          const GameEffect(rivalDelta: -CandidateMarket.fromRivalDamage);
+    }
+    if (result.kind == OfferKind.generous) {
+      effect =
+          effect +
+          const GameEffect(moraleDelta: CandidateMarket.generousMoraleBonus);
+    }
+    return effect;
+  }
+
   /// Oyunu sıfırdan başlatır.
   ///
   /// Devam eden oyun bitmemişse geçmişe **yazılmaz**: yarıda bırakılan oyun
@@ -166,7 +249,11 @@ class GameController extends Notifier<GameState> {
     _lastEventResolution = null;
     _justCompleted = const [];
     _commit(
-      scenario == null ? GameState.newGame() : GameState.fromScenario(scenario),
+      _withCandidates(
+        scenario == null
+            ? GameState.newGame()
+            : GameState.fromScenario(scenario),
+      ),
     );
   }
 

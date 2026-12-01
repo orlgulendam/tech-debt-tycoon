@@ -1,3 +1,4 @@
+import '../models/candidate.dart';
 import '../models/employee.dart';
 import '../models/glossary_term.dart';
 import '../models/hint_result.dart';
@@ -43,6 +44,21 @@ extension EmployeeLevelPitch on EmployeeLevel {
     EmployeeLevel.mid => StringKey.roleMidPitch,
     EmployeeLevel.senior => StringKey.roleSeniorPitch,
     EmployeeLevel.devops => StringKey.roleDevopsPitch,
+  };
+}
+
+/// [CandidateTrait] değerlerini metin anahtarlarına eşler.
+extension CandidateTraitStrings on CandidateTrait {
+  /// Özelliğin kullanıcıya gösterilecek adının anahtarı.
+  ///
+  /// [CandidateTrait.none] için `null`: sıradan adayda rozet
+  /// göstermek rozeti anlamsızlaştırır.
+  StringKey? get labelKey => switch (this) {
+    CandidateTrait.none => null,
+    CandidateTrait.fromRival => StringKey.traitFromRival,
+    CandidateTrait.fastLearner => StringKey.traitFastLearner,
+    CandidateTrait.star => StringKey.traitStar,
+    CandidateTrait.burnedOut => StringKey.traitBurnedOut,
   };
 }
 

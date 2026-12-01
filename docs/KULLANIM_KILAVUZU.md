@@ -212,16 +212,20 @@ olan" bir seçim yok:
 
 ### Aday pazarı
 
-Karşına her zaman **3 aday** çıkar ve bunlar sabit değildir:
+Karşına her zaman **5 aday** çıkar ve bunlar sabit değildir:
 
 - **İsimleri ve unvanları var.** Aynı rolden iki aday aynı kişi
-  değildir; maaşları ±%15, gelir katkıları ±%20 oynar.
-- **Şirketin durumu havuzu değiştirir.** Değerlemen yükseldikçe daha
-  kıdemli adaylar başvurur; **moralin düşükse adaylar daha yüksek maaş
-  ister** — kötü ün bedava değil.
-- **Süreleri var.** Her aday 2–3 hafta durur. Almazsan gider ve hafta
-  özetinde yazar: *"Nehir Sarı başka şirkete gitti."* Son haftasında
-  kart kırmızı uyarı verir.
+  değildir; maaşları ±%15, gelir katkıları ±%20 oynar. Aynı isim
+  havuzda iki kez çıkmaz.
+- **Havuz tek bir role yığılmaz.** Aynı seviyeden en fazla 2 aday
+  bulunur, yani her zaman en az üç farklı rol arasından seçersin.
+- **Şirketin durumu havuzu değiştirir.** Değerlemen yükseldikçe
+  kıdemli aday ağırlığı artar (junior ağırlığı düşer); **moralin
+  düşükse adaylar daha yüksek maaş ister** — kötü ün bedava değil.
+- **Süreleri farklı.** Her aday 1–4 hafta durur, hepsi aynı anda
+  değişmez. Almazsan gider ve hafta özetinde yazar: *"Nehir Sarı
+  başka şirkete gitti."* Son haftasında kart kırmızı uyarı verir.
+  Pratikte her hafta birkaç yeni yüz görürsün.
 
 Bazı adayların **özelliği** olur:
 

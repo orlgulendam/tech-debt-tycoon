@@ -7,13 +7,27 @@ library;
 /// Aday pazarı sabitleri.
 abstract final class CandidateMarket {
   /// Aynı anda havuzda duran aday sayısı.
-  static const int poolSize = 3;
+  ///
+  /// Üç kişiyken liste donuk duruyordu: adaylar 2-3 hafta kaldığı
+  /// için çoğu hafta aynı üç kart bekliyordu. Beş kişiyle hem seçenek
+  /// artıyor hem de her hafta birkaçı değiştiği için havuz yaşıyor.
+  static const int poolSize = 5;
 
   /// Bir adayın havuzda kalacağı en az hafta.
-  static const int minWeeksAvailable = 2;
+  static const int minWeeksAvailable = 1;
 
   /// Bir adayın havuzda kalacağı en fazla hafta.
-  static const int maxWeeksAvailable = 3;
+  ///
+  /// Aralık geniş: bazıları hemen gidiyor, bazıları bekliyor. Hepsi
+  /// aynı süre kalsaydı havuz toplu hâlde yenilenir ve "yaşıyor"
+  /// hissi kaybolurdu.
+  static const int maxWeeksAvailable = 4;
+
+  /// Havuzda aynı seviyeden en fazla kaç aday bulunabilir.
+  ///
+  /// Beş kişinin dördü Junior olduğunda havuz büyük ama seçeneksiz
+  /// oluyor. Üretim bu sınırı aşan seviyeyi yeniden çekiyor.
+  static const int maxSameLevel = 2;
 
   /// Maaşın şablondan sapma oranı (± bu kadar).
   static const double salaryJitter = 0.15;

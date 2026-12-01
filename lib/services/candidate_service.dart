@@ -31,15 +31,35 @@ abstract final class CandidateService {
         .toList();
 
     while (kept.length < CandidateMarket.poolSize) {
-      kept.add(generate(state, random, index: kept.length));
+      kept.add(generate(state, random, index: kept.length, avoid: kept));
     }
 
     return (pool: kept, left: left);
   }
 
   /// Duruma uygun tek bir aday üretir.
-  static Candidate generate(GameState state, Random random, {int index = 0}) {
-    final level = _rollLevel(state, random);
+  ///
+  /// [avoid] verilirse havuzdaki diğer adaylara benzememesi için
+  /// birkaç kez yeniden denenir: aynı isim iki kez çıkmaz ve aynı
+  /// seviyeden [CandidateMarket.maxSameLevel] taneden fazlası
+  /// birikmez. Beş kişilik havuzun dördü Junior olduğunda havuz
+  /// büyük ama seçeneksiz oluyordu.
+  static Candidate generate(
+    GameState state,
+    Random random, {
+    int index = 0,
+    List<Candidate> avoid = const [],
+  }) {
+    // Kotası dolmuş seviyeler çekilişten çıkarılıyor. Rastgele
+    // yeniden denemek yetmiyordu: düşük değerlemede junior ağırlığı
+    // yüksek olduğu için arada beş kişinin üçü junior çıkabiliyordu.
+    final full = {
+      for (final level in EmployeeLevel.values)
+        if (avoid.where((c) => c.employee.level == level).length >=
+            CandidateMarket.maxSameLevel)
+          level,
+    };
+    final level = _rollLevel(state, random, exclude: full);
     final template = _templateFor(level);
     final trait = _rollTrait(level, random);
 
@@ -63,9 +83,11 @@ abstract final class CandidateService {
               1,
         );
 
-    final name =
-        '${kCandidateFirstNames[random.nextInt(kCandidateFirstNames.length)]} '
-        '${kCandidateLastNames[random.nextInt(kCandidateLastNames.length)]}';
+    final taken = avoid.map((c) => c.name).toSet();
+    var name = _rollName(random);
+    for (var attempt = 0; attempt < 10 && taken.contains(name); attempt++) {
+      name = _rollName(random);
+    }
     final titles = kCandidateTitles[level.index];
 
     return Candidate(
@@ -176,18 +198,43 @@ abstract final class CandidateService {
 
   // --- Üretim ayrıntıları ------------------------------------------------
 
+  /// Rastgele bir ad soyad.
+  static String _rollName(Random random) =>
+      '${kCandidateFirstNames[random.nextInt(kCandidateFirstNames.length)]} '
+      '${kCandidateLastNames[random.nextInt(kCandidateLastNames.length)]}';
+
   /// Hangi seviyede aday geleceği.
   ///
   /// Şirket büyüdükçe kıdemli aday görme ihtimali artıyor: küçük
-  /// şirkete Staff Engineer başvurmuyor.
-  static EmployeeLevel _rollLevel(GameState state, Random random) {
+  /// şirkete Staff Engineer başvurmuyor. [exclude] içindeki
+  /// seviyeler çekilişe girmiyor; hepsi dışlanmışsa kural yok
+  /// sayılıyor, çünkü havuzun dolması çeşitlilikten önce gelir.
+  static EmployeeLevel _rollLevel(
+    GameState state,
+    Random random, {
+    Set<EmployeeLevel> exclude = const {},
+  }) {
     final reputation = state.valuation ~/ CandidateMarket.reputationStep;
-    final roll = random.nextInt(100) + reputation * 12;
 
-    if (roll < 35) return EmployeeLevel.junior;
-    if (roll < 70) return EmployeeLevel.mid;
-    if (roll < 90) return EmployeeLevel.devops;
-    return EmployeeLevel.senior;
+    // İtibar arttıkça ağırlık juniordan kıdemliye kayıyor.
+    final shift = reputation.clamp(0, 3);
+    final weights = <EmployeeLevel, int>{
+      EmployeeLevel.junior: (35 - shift * 8).clamp(5, 100),
+      EmployeeLevel.mid: 35,
+      EmployeeLevel.devops: 20 + shift * 2,
+      EmployeeLevel.senior: 10 + shift * 8,
+    };
+
+    final allowed = weights.keys.where((l) => !exclude.contains(l)).toList();
+    final pool = allowed.isEmpty ? weights.keys.toList() : allowed;
+
+    final total = pool.fold(0, (sum, level) => sum + weights[level]!);
+    var roll = random.nextInt(total);
+    for (final level in pool) {
+      roll -= weights[level]!;
+      if (roll < 0) return level;
+    }
+    return pool.last;
   }
 
   /// Seviyenin temel şablonu.

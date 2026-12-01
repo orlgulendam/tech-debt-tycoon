@@ -210,6 +210,50 @@ olan" bir seçim yok:
 
 İşe alımın tek seferlik maliyeti haftalık maaşın iki katıdır.
 
+### Aday pazarı
+
+Karşına her zaman **3 aday** çıkar ve bunlar sabit değildir:
+
+- **İsimleri ve unvanları var.** Aynı rolden iki aday aynı kişi
+  değildir; maaşları ±%15, gelir katkıları ±%20 oynar.
+- **Şirketin durumu havuzu değiştirir.** Değerlemen yükseldikçe daha
+  kıdemli adaylar başvurur; **moralin düşükse adaylar daha yüksek maaş
+  ister** — kötü ün bedava değil.
+- **Süreleri var.** Her aday 2–3 hafta durur. Almazsan gider ve hafta
+  özetinde yazar: *"Nehir Sarı başka şirkete gitti."* Son haftasında
+  kart kırmızı uyarı verir.
+
+Bazı adayların **özelliği** olur:
+
+| Özellik | Etkisi |
+| --- | --- |
+| 🏳 Scaleflow'dan geliyor | İşe alırsan rakibin değerlemesi 15.000$ düşer |
+| ⚡ Hızlı öğreniyor | Junior 6 değil 4 haftada yükselir |
+| ⭐ Yıldız | Gelir +%50, maaş +%40 |
+| 🔋 Tükenmiş | Ucuz, ama ekibin moralini aşağı çeker |
+
+### Pazarlık
+
+Bir adaya dokununca üç teklif çıkar ve **üçü de bedelini önceden
+söyler**:
+
+| Teklif | Sonuç |
+| --- | --- |
+| **İstediğini öde** | Kesin kabul eder |
+| **Pazarlık et** | Maaş %20 düşer, ama reddedebilir — ekranda kabul ihtimali yazılıdır |
+| **Yüksek teklif** | Maaş %20 artar, kesin kabul eder ve **ekip morali yükselir** |
+
+Pazarlık reddedilirse **haftan yanmaz, adayı kaybedersin**. Pazarlık
+büyük ve itibarlı bir şirkette kolay, moralin düşükken zor; yıldızlar
+nazlı, tükenmişler razıdır.
+
+### Junior'lar yükselir
+
+İşe aldığın junior **6 hafta sonra Mid seviyesine çıkar** (hızlı
+öğrenense 4): geliri artar, borç üretmeyi bırakır, maaşı bir miktar
+yükselir. Ucuz ve borçlu bir başlangıç, beklemeye değer bir yatırıma
+dönüşebilir.
+
 ### Aynı rolden çok almak işe yaramıyor
 
 Pasif etkilerde **azalan verim** var: en güçlü katkı tam sayılır,

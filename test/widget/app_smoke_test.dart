@@ -421,6 +421,43 @@ void main() {
   });
 
   group('danışman sheet', () {
+    testWidgets('bu hafta zaten sorulduysa ofiste yazıyor', (tester) async {
+      // Oyuncu geri bildirimi: "üst üste basınca aynı şeyi söylüyor ve
+      // hakkım gidiyor." Artık gitmiyor — ve bunu dokunmadan önce
+      // görebiliyor.
+      useTallPhone(tester);
+      await tester.pumpWidget(
+        app(
+          readyStorage(
+            gameState: GameState.newGame().copyWith(week: 6, lastHintWeek: 6),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(strings[StringKey.hintAlreadyPaidThisWeek]),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('yeni haftada tekrar hak uyarısı gösterilir', (tester) async {
+      useTallPhone(tester);
+      await tester.pumpWidget(
+        app(
+          readyStorage(
+            gameState: GameState.newGame().copyWith(week: 7, lastHintWeek: 6),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(strings[StringKey.hintAlreadyPaidThisWeek]),
+        findsNothing,
+      );
+    });
+
     testWidgets('ipucu sorulunca tavsiye ve gerekçe gösterilir', (
       tester,
     ) async {

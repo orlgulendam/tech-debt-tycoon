@@ -82,7 +82,7 @@ Testler iki gruba ayrılıyor:
 | Komut | Kapsam | Adet |
 | --- | --- | --- |
 | `dart test` | Saf Dart: modeller, statik veri, oyun motoru, ipucu algoritması, kayıt servisi, Riverpod provider'ları | 310 |
-| `flutter test` | Yukarıdakilerin hepsi + widget testleri | 373 |
+| `flutter test` | Yukarıdakilerin hepsi + widget testleri | 378 |
 
 Model, motor, servis ve **provider** katmanlarının hiçbiri Flutter'a bağımlı
 değil, bu yüzden oyunun bütün mantığı motor başlatılmadan koşuyor — CI'da

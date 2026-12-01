@@ -122,6 +122,92 @@ void main() {
     });
   });
 
+  group('havuz çeşitliliği', () {
+    test('aynı isim havuzda iki kez çıkmıyor', () {
+      for (var seed = 0; seed < 40; seed++) {
+        final pool = CandidateService.refresh(
+          GameState.newGame(),
+          Random(seed),
+        ).pool;
+
+        expect(
+          pool.map((c) => c.name).toSet(),
+          hasLength(pool.length),
+          reason: 'tohum $seed',
+        );
+      }
+    });
+
+    test('havuz tek bir seviyeye yığılmıyor', () {
+      // Beş kişinin dördü Junior olduğunda havuz büyük ama
+      // seçeneksiz oluyor.
+      for (var seed = 0; seed < 40; seed++) {
+        final pool = CandidateService.refresh(
+          GameState.newGame(),
+          Random(seed),
+        ).pool;
+
+        for (final level in EmployeeLevel.values) {
+          expect(
+            pool.where((c) => c.employee.level == level).length,
+            lessThanOrEqualTo(CandidateMarket.maxSameLevel),
+            reason: 'tohum $seed, seviye ${level.name}',
+          );
+        }
+      }
+    });
+
+    test('havuzda en az iki farklı seviye bulunuyor', () {
+      for (var seed = 0; seed < 40; seed++) {
+        final pool = CandidateService.refresh(
+          GameState.newGame(),
+          Random(seed),
+        ).pool;
+
+        expect(
+          pool.map((c) => c.employee.level).toSet().length,
+          greaterThanOrEqualTo(2),
+          reason: 'tohum $seed',
+        );
+      }
+    });
+
+    test('havuz her hafta kendini yeniliyor', () {
+      // Oyuncu geri bildirimi: "3 aday tek olmasın, farklı adaylar
+      // çıksın." Üç hafta oynandığında başlangıçtaki kadronun
+      // tamamının durması havuzu donuk yapıyordu.
+      var state = GameState.newGame();
+      state = state.copyWith(
+        candidates: CandidateService.refresh(state, Random(3)).pool,
+      );
+      final first = state.candidates.map((c) => c.id).toSet();
+
+      var seenNew = 0;
+      for (var week = 2; week <= 4; week++) {
+        state = state.copyWith(week: week);
+        final result = CandidateService.refresh(state, Random(week * 7));
+        state = state.copyWith(candidates: result.pool);
+        seenNew += result.pool.where((c) => !first.contains(c.id)).length;
+      }
+
+      expect(seenNew, greaterThan(0));
+    });
+
+    test('birkaç hafta içinde çok sayıda farklı aday görülüyor', () {
+      var state = GameState.newGame();
+      final names = <String>{};
+
+      for (var week = 1; week <= 12; week++) {
+        state = state.copyWith(week: week);
+        final result = CandidateService.refresh(state, Random(week));
+        state = state.copyWith(candidates: result.pool);
+        names.addAll(result.pool.map((c) => c.name));
+      }
+
+      expect(names.length, greaterThan(CandidateMarket.poolSize * 2));
+    });
+  });
+
   group('adayın süresi', () {
     test('aday birkaç hafta sonra süresi dolacak şekilde geliyor', () {
       final state = GameState.newGame();

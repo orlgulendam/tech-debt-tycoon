@@ -1,3 +1,4 @@
+import 'candidate.dart';
 import 'employee.dart';
 import 'game_effect.dart';
 import 'start_scenario.dart';
@@ -53,6 +54,7 @@ class GameState {
     this.seenEventIds = const [],
     this.actionCounts = const {},
     this.scenarioId = defaultScenarioId,
+    this.candidates = const [],
     this.lastHintWeek,
     this.lastActionId,
     this.actionStreak = 0,
@@ -128,11 +130,12 @@ class GameState {
   /// * 6 — aksiyon yankıları: `lastActionId`, `actionStreak`.
   /// * 7 — başlangıç senaryoları: `scenarioId`.
   /// * 8 — haftalık ipucu hakkı: `lastHintWeek`.
+  /// * 9 — aday pazarı: `candidates`.
   ///
   /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
   /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
   /// okunur.
-  static const int schemaVersion = 8;
+  static const int schemaVersion = 9;
 
   // --- Durum alanları ----------------------------------------------------
 
@@ -195,6 +198,17 @@ class GameState {
   /// Hem görev koşulları hem de oyun sonu karnesindeki "nasıl oynadın"
   /// özeti bunu okuyor.
   final Map<String, int> actionCounts;
+
+  /// İşe alım havuzundaki adaylar.
+  ///
+  /// Tohum değil adayların kendisi saklanıyor: oyunu kapatıp açınca
+  /// aynı kişiler duruyor ve üretim kuralları değişse bile eski
+  /// kayıttaki adaylar sessizce başkalaşmıyor.
+  final List<Candidate> candidates;
+
+  /// Verilen haftada hâlâ seçilebilen adaylar.
+  List<Candidate> availableCandidates() =>
+      candidates.where((c) => c.isAvailableAt(week)).toList();
 
   /// Danışmana en son hangi hafta soruldu.
   ///
@@ -373,6 +387,7 @@ class GameState {
     List<String>? seenEventIds,
     Map<String, int>? actionCounts,
     String? scenarioId,
+    List<Candidate>? candidates,
     int? lastHintWeek,
     String? lastActionId,
     int? actionStreak,
@@ -400,6 +415,7 @@ class GameState {
     seenEventIds: seenEventIds ?? this.seenEventIds,
     actionCounts: actionCounts ?? this.actionCounts,
     scenarioId: scenarioId ?? this.scenarioId,
+    candidates: candidates ?? this.candidates,
     lastHintWeek: lastHintWeek ?? this.lastHintWeek,
     lastActionId: lastActionId ?? this.lastActionId,
     actionStreak: actionStreak ?? this.actionStreak,
@@ -428,6 +444,7 @@ class GameState {
     'seenEventIds': seenEventIds,
     'actionCounts': actionCounts,
     'scenarioId': scenarioId,
+    'candidates': candidates.map((c) => c.toJson()).toList(),
     'lastHintWeek': lastHintWeek,
     'lastActionId': lastActionId,
     'actionStreak': actionStreak,
@@ -445,6 +462,7 @@ class GameState {
     final rawObjectives = json['completedObjectiveIds'];
     final rawScheduled = json['scheduledEvents'];
     final rawChapters = json['seenChapterIds'];
+    final rawCandidates = json['candidates'];
     return GameState(
       week: readInt(json['week'], fallback: 1),
       budget: readInt(json['budget'], fallback: initialBudget),
@@ -491,6 +509,14 @@ class GameState {
             }
           : const {},
       scenarioId: json['scenarioId'] as String? ?? defaultScenarioId,
+      candidates: rawCandidates is List
+          ? rawCandidates
+                .whereType<Map>()
+                .map(
+                  (raw) => Candidate.fromJson(Map<String, dynamic>.from(raw)),
+                )
+                .toList(growable: false)
+          : const [],
       lastHintWeek: json['lastHintWeek'] as int?,
       lastActionId: json['lastActionId'] as String?,
       actionStreak: readInt(json['actionStreak']),
@@ -534,6 +560,7 @@ class GameState {
       listEquals(other.completedObjectiveIds, completedObjectiveIds) &&
       _mapEquals(other.actionCounts, actionCounts) &&
       other.scenarioId == scenarioId &&
+      listEquals(other.candidates, candidates) &&
       other.lastHintWeek == lastHintWeek &&
       other.lastActionId == lastActionId &&
       other.actionStreak == actionStreak &&
@@ -563,6 +590,7 @@ class GameState {
     listHash(completedObjectiveIds),
     listHash(actionCounts.keys.toList()..sort()),
     scenarioId,
+    listHash(candidates),
     lastHintWeek,
     lastActionId,
     actionStreak,

@@ -26,6 +26,8 @@ import 'events.dart';
 import 'glossary.dart';
 
 export 'action_echoes.dart';
+export 'candidate_market.dart';
+export 'candidate_names.dart';
 export 'actions.dart';
 export 'chapters.dart';
 export 'characters.dart';

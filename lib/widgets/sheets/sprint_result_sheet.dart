@@ -87,6 +87,26 @@ class _SprintResultSheetState extends ConsumerState<SprintResultSheet> {
           color: AppColors.textSecondary,
           trailing: EffectSummary(result.debtEffect),
         ),
+      // Terfiler ve giden adaylar: ikisi de oyuncunun doğrudan
+      // görmediği ama kararlarının sonucu olan şeyler.
+      for (final employee in result.promoted)
+        _ResultRow(
+          label: strings.format(StringKey.sprintPromotion, {
+            'name': employee.name,
+          }),
+          valueText: '',
+          icon: Icons.trending_up,
+          color: AppColors.good,
+        ),
+      for (final candidate in result.lostCandidates)
+        _ResultRow(
+          label: strings.format(StringKey.sprintCandidateLeft, {
+            'name': candidate.name,
+          }),
+          valueText: '',
+          icon: Icons.person_off_outlined,
+          color: AppColors.textMuted,
+        ),
       // Rakip her hafta görünüyor. Yarışta olduğunu hatırlatmanın en
       // ucuz yolu, onun kazancını seninkinin hemen altına koymak.
       _ResultRow(

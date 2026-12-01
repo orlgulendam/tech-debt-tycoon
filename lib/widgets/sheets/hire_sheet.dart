@@ -8,13 +8,14 @@ import '../../providers/providers.dart';
 import '../../services/game_engine.dart';
 import '../../theme/theme.dart';
 import '../employee_card.dart';
+import 'offer_sheet.dart';
 import 'sheet_scaffold.dart';
 
-/// İşe alım sheet'i: adaylar arasından seçim.
+/// İşe alım havuzu.
 ///
-/// Her adayın maaşı, gelir katkısı ve pasif borç/moral etkisi kartında
-/// yazılı; bütçe yetmeyen aday kilitli görünür. Seçim yapıldığında işe
-/// alım aksiyonu o adayla oynanır ve sheet kapanır.
+/// Oyuncu geri bildirimi: "işe alımda sürekli aynı 4 unvan var."
+/// Artık isimli, istatistikleri değişen ve **süresi dolan** adaylar
+/// var; beklemenin bir bedeli oluyor.
 class HireSheet extends ConsumerWidget {
   const HireSheet({super.key});
 
@@ -22,24 +23,30 @@ class HireSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
     final state = ref.watch(gameControllerProvider);
-    final candidates = ref.watch(contentProvider).hireOptions;
+    final candidates = state.availableCandidates();
 
     return SheetScaffold(
       title: strings[StringKey.teamHireSectionTitle],
       icon: AppIcons.forId('person_add'),
       accentColor: AppColors.good,
       children: [
+        if (candidates.isEmpty)
+          Text(
+            strings[StringKey.candidateEmptyPool],
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
         for (final candidate in candidates) ...[
           EmployeeCard(
-            employee: candidate,
-            hireCost: hiringCost(candidate),
+            employee: candidate.employee,
+            candidate: candidate,
+            hireCost: hiringCost(candidate.employee),
             affordable: GameEngine.canAfford(
               state,
               kHireAction,
-              hire: candidate,
+              hire: candidate.employee,
             ),
             showPitch: true,
-            onHire: () => _hire(context, ref, candidate),
+            onHire: () => _offer(context, ref, candidate),
           ),
           const SizedBox(height: AppDimens.gapMd),
         ],
@@ -47,19 +54,46 @@ class HireSheet extends ConsumerWidget {
     );
   }
 
-  void _hire(BuildContext context, WidgetRef ref, Employee candidate) {
-    ref.read(hapticsProvider).success();
+  /// Teklif sayfasını açar ve sonucunu uygular.
+  Future<void> _offer(
+    BuildContext context,
+    WidgetRef ref,
+    Candidate candidate,
+  ) async {
+    final kind = await showOfferSheet(context, candidate);
+    if (kind == null || !context.mounted) return;
+
+    final haptics = ref.read(hapticsProvider);
     final result = ref
         .read(gameControllerProvider.notifier)
-        .playSprint(kHireAction, hire: candidate);
+        .makeOffer(candidate, kind);
 
-    // Sheet'i kapatırken sonucu döndür: çağıran taraf olay kartı çıktıysa
-    // onu açacak.
-    Navigator.of(context).pop(result);
+    if (!context.mounted) return;
+
+    if (!result.accepted) {
+      // Reddedilince sayfayı kapatmıyoruz: oyuncu kalan adaylara
+      // bakabilsin ve kaybettiğini görsün.
+      haptics.warning();
+      final strings = ref.read(stringsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            strings.format(StringKey.offerRejected, {'name': candidate.name}),
+          ),
+        ),
+      );
+      return;
+    }
+
+    haptics.success();
+    // Sheet'i kapatırken sonucu döndür: çağıran taraf olay kartı
+    // çıktıysa onu açacak.
+    Navigator.of(context)
+        .pop(ref.read(gameControllerProvider.notifier).lastSprint);
   }
 }
 
-/// İşe alım sheet'ini açar; sprint oynandıysa sonucunu döner.
+/// İşe alım sayfasını açar.
 Future<SprintResult?> showHireSheet(BuildContext context) {
   return showAppSheet<SprintResult>(
     context: context,

@@ -6,6 +6,7 @@ import '../data/chapters.dart';
 import '../data/events.dart';
 import '../data/objectives.dart';
 import '../data/game_balance.dart';
+import 'candidate_service.dart';
 import '../models/models.dart';
 
 /// Oyunun kuralları.
@@ -250,6 +251,7 @@ abstract final class GameEngine {
     GameState state,
     GameAction action, {
     Employee? hire,
+    GameEffect extraEffect = GameEffect.none,
     Random? random,
   }) {
     if (!state.isPlaying) {
@@ -270,9 +272,13 @@ abstract final class GameEngine {
 
     // 1) Aksiyonun etkisi. İşe alımda aksiyonun kendi efekti boştur; onun
     //    yerine adayın tek seferlik maliyeti bütçeden düşer.
-    final actionEffect = action.kind == GameActionKind.hire
-        ? GameEffect(budgetDelta: -hiringCost(hire!))
-        : action.effect;
+    // İşe alımda aksiyonun kendi efekti boştur; onun yerine adayın
+    // tek seferlik maliyeti ve (varsa) teklifin ek etkisi uygulanır.
+    final actionEffect =
+        (action.kind == GameActionKind.hire
+            ? GameEffect(budgetDelta: -hiringCost(hire!))
+            : action.effect) +
+        extraEffect;
     next = applyEffect(next, actionEffect);
 
     // 1b) Aksiyon sayacı: görevler ve oyun sonu karnesi bunu okuyor.
@@ -297,7 +303,10 @@ abstract final class GameEngine {
     // 2) İşe alım: aday ekibe tekil bir kimlikle katılır.
     Employee? hiredEmployee;
     if (action.kind == GameActionKind.hire) {
-      hiredEmployee = hire!.copyWith(id: '${hire.id}#w${state.week}');
+      hiredEmployee = hire!.copyWith(
+        id: '${hire.id}#w${state.week}',
+        hiredWeek: state.week,
+      );
       next = next.copyWith(team: [...next.team, hiredEmployee]);
     }
 
@@ -332,13 +341,21 @@ abstract final class GameEngine {
     // 8) Hafta ilerler.
     next = next.copyWith(week: next.week + 1);
 
-    // 9) Olay kartı çekilişi.
+    // 8b) Terfiler: hak kazanan junior'lar yükselir.
+    final promotions = applyPromotions(next);
+    next = next.copyWith(team: promotions.team);
+
+    // 9) Aday havuzu: süresi dolanlar gider, boşalan yer dolar.
+    final market = CandidateService.refresh(next, rng);
+    next = next.copyWith(candidates: market.pool);
+
+    // 10) Olay kartı çekilişi.
     final event = rollEvent(next, rng);
     if (event != null) {
       next = next.copyWith(pendingEventId: event.id);
     }
 
-    // 10) Kazanma/kaybetme kontrolü.
+    // 11) Kazanma/kaybetme kontrolü.
     next = evaluateOutcome(next);
 
     return SprintResult(
@@ -351,6 +368,8 @@ abstract final class GameEngine {
       revenueCollected: revenueCollected,
       valuationGrowth: valuationGrowth,
       rivalGrowth: rivalStep,
+      lostCandidates: market.left,
+      promoted: promotions.promoted,
       hiredEmployee: hiredEmployee,
       triggeredEvent: event,
     );
@@ -518,6 +537,45 @@ abstract final class GameEngine {
         if (setsFlag != null && !state.hasFlag(setsFlag)) setsFlag,
       ],
     );
+  }
+
+  /// Terfi etmeye hak kazanmış çalışanları yükseltir.
+  ///
+  /// Şu an yalnızca junior'lar yükseliyor. Junior ucuz, moral getiren
+  /// ama borç üreten bir seçim; zamanla gerçekten öğrenmesi ona
+  /// "beklemeye değer" bir kimlik veriyor ve kıdemliyi anında almanın
+  /// tek doğru hamle olmasını engelliyor.
+  static ({List<Employee> team, List<Employee> promoted}) applyPromotions(
+    GameState state,
+  ) {
+    final promoted = <Employee>[];
+    final team = <Employee>[];
+
+    for (final employee in state.team) {
+      if (!employee.isDueForPromotion(state.week)) {
+        team.add(employee);
+        continue;
+      }
+
+      // Maaş eski maaşla yeni seviyenin şablonu arasında: terfi
+      // bedava değil ama şablonun tamamını da dayatmıyor.
+      const target = kMidHire;
+      final grown = employee.copyWith(
+        level: target.level,
+        title: target.title,
+        weeklySalary: ((employee.weeklySalary + target.weeklySalary) / 2)
+            .round(),
+        revenueContribution: target.revenueContribution,
+        techDebtEffect: target.techDebtEffect,
+        moraleEffect: target.moraleEffect,
+        iconId: target.iconId,
+        clearPromotion: true,
+      );
+      team.add(grown);
+      promoted.add(grown);
+    }
+
+    return (team: team, promoted: promoted);
   }
 
   /// Rakibin bu haftaki büyümesi (dolar).

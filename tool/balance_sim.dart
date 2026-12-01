@@ -35,6 +35,7 @@ void main(List<String> args) {
     'Rastgele': _random,
     'Hic kirmizi yok (temiz kod)': _neverRed,
     'Kirmizisiz + borc panigi': _neverRedPanic,
+    'Hep DevOps al (oyuncu stratejisi)': _devOpsStack,
   };
 
   print('Oyun başına $games simülasyon\n');
@@ -49,7 +50,11 @@ void main(List<String> args) {
   print('-' * 100);
 
   for (final entry in strategies.entries) {
-    final result = _run(entry.value, games);
+    final result = _run(
+      entry.value,
+      games,
+      preferDevOps: entry.key.startsWith('Hep DevOps'),
+    );
     print(
       '${entry.key.padRight(34)}'
       '${'${(result.winRate * 100).toStringAsFixed(1)}%'.padLeft(8)}'
@@ -82,7 +87,12 @@ void main(List<String> args) {
 }
 
 /// Tek bir stratejiyle [games] oyun koşturur.
-_Result _run(Strategy strategy, int games, {StartScenario? scenario}) {
+_Result _run(
+  Strategy strategy,
+  int games, {
+  StartScenario? scenario,
+  bool preferDevOps = false,
+}) {
   final weeksOnWin = <int>[];
   final losses = <LossReason, int>{};
   var wins = 0;
@@ -105,7 +115,7 @@ _Result _run(Strategy strategy, int games, {StartScenario? scenario}) {
 
       var action = strategy(state, random);
       final hire = action.requiresHireSelection
-          ? _pickHire(state, random)
+          ? _pickHire(state, random, preferDevOps: preferDevOps)
           : null;
 
       // Bütçe yetmiyorsa bedava bir aksiyona düş.
@@ -116,7 +126,9 @@ _Result _run(Strategy strategy, int games, {StartScenario? scenario}) {
       state = GameEngine.playSprint(
         state,
         action,
-        hire: action.requiresHireSelection ? _pickHire(state, random) : null,
+        hire: action.requiresHireSelection
+            ? _pickHire(state, random, preferDevOps: preferDevOps)
+            : null,
         random: random,
       ).state;
     }
@@ -139,7 +151,15 @@ _Result _run(Strategy strategy, int games, {StartScenario? scenario}) {
 }
 
 /// Bütçeye sığan en iyi adayı seçer.
-Employee _pickHire(GameState state, Random random) {
+///
+/// [preferDevOps] verildiğinde her zaman DevOps seçilir: oyuncunun
+/// gerçekte yaptığı şey bu.
+Employee _pickHire(
+  GameState state,
+  Random random, {
+  bool preferDevOps = false,
+}) {
+  if (preferDevOps) return kDevOpsHire;
   final affordable = kHireOptions
       .where((e) => hiringCost(e) <= state.budget)
       .toList();
@@ -171,6 +191,22 @@ GameAction _followHint(GameState state, Random random) {
   final id = hint.suggestedActionId;
   if (id == null) return kShipFeatureAction;
   return actionById(id) ?? kShipFeatureAction;
+}
+
+/// Bir oyuncunun gercekte oynadigi strateji: borcu eriten tek rolu
+/// (DevOps) ust uste alip geri kalan haftalarda feature cikarmak.
+///
+/// Olcum bu stratejiyi hic denememisti; "dengeli oyun %95 kazaniyor"
+/// derken oyunun en guclu hamlesi tabloda yoktu.
+GameAction _devOpsStack(GameState state, Random random) {
+  final devOps = state.team
+      .where((e) => e.level == EmployeeLevel.devops)
+      .length;
+  if (devOps < 4 && state.budget > hiringCost(kDevOpsHire) + 6000) {
+    return kHireAction;
+  }
+  if (state.techDebt >= 70) return kRefactorAction;
+  return kShipFeatureAction;
 }
 
 /// Oyuncu testinden gelen elestiri: kart uzerinde kirmizi (olumsuz)

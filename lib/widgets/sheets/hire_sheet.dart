@@ -38,6 +38,7 @@ class HireSheet extends ConsumerWidget {
               kHireAction,
               hire: candidate,
             ),
+            showPitch: true,
             onHire: () => _hire(context, ref, candidate),
           ),
           const SizedBox(height: AppDimens.gapMd),

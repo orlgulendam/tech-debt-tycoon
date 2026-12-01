@@ -43,6 +43,42 @@ abstract final class GameBalance {
   /// gelir tamamen sıfırlanmaz.
   static const double minRevenueMultiplier = 0.4;
 
+  // --- Moralin doğal aşınması -------------------------------------------
+
+  /// Moralin haftalık doğal düşüşü (yüzde puanı).
+  ///
+  /// Teknik borcun doğal bir artışı vardı, moralin yoktu. Sonuç:
+  /// ekibin pasif moral katkısı koşulsuz birikip morali %100'e
+  /// kilitliyordu ve "Ekip Motivasyonu" aksiyonu oyunun tamamında
+  /// işe yaramaz bir karta dönüşüyordu. Simetri artık kurulu.
+  static const int weeklyMoraleDecay = 1;
+
+  /// Kaç kişide bir aşınmaya +1 eklenir.
+  ///
+  /// Büyüyen ekibin koordinasyon maliyeti: aynı özen daha çok kişiye
+  /// yetmiyor.
+  static const int moraleDecayPerTeamSize = 3;
+
+  /// Aşınmanın üst sınırı (yüzde puanı).
+  static const int maxWeeklyMoraleDecay = 3;
+
+  /// Ekibin pasif moral katkısının üstünde işlemediği eşik (%).
+  ///
+  /// İyi bir ekip seni batmaktan korur, coşkuya çıkarmaz. Bunun
+  /// üstüne çıkmak bilinçli bir karar gerektiriyor.
+  static const int passiveMoraleCeiling = 75;
+
+  /// Pasif ekip etkilerinde azalan verim çarpanları.
+  ///
+  /// İkinci DevOps sorunlarını bir kez daha yarıya indirmiyor. Bu
+  /// çarpan olmadan borç azaltan rolü üst üste almak, borcun tavanı
+  /// olan haftalık artışını tamamen iptal ediyor ve oyunun ana
+  /// öldürme koşulunu kapatıyordu.
+  static const List<double> stackingFalloff = [1.0, 0.6, 0.35, 0.2];
+
+  /// [stackingFalloff] tükendikten sonraki her kişi için çarpan.
+  static const double stackingFalloffTail = 0.1;
+
   // --- Yüksek borcun morale etkisi -------------------------------------
 
   /// Teknik borç bu eşiğin üstündeyken ekip her hafta moral kaybeder.
@@ -89,7 +125,7 @@ abstract final class GameBalance {
   /// tek zaman baskısı bu. Oran, rakibin yaklaşık 38. haftada unicorn
   /// olacağı şekilde ayarlandı: dengeli oynayan (medyan 27 hafta) rahat
   /// yetişiyor, "risksiz ama yavaş" oynayan yetişemiyor.
-  static const double rivalWeeklyGrowth = 0.079;
+  static const double rivalWeeklyGrowth = 0.086;
 
   /// Rakibin haftalık büyümesine eklenen taban tutar (dolar).
   ///
@@ -104,6 +140,13 @@ abstract final class GameBalance {
 
   /// Bir haftanın sonunda olay kartı çıkma temel olasılığı (0.0 - 1.0).
   static const double baseEventChance = 0.55;
+
+  /// Kaç kişide bir borç artışına +1 eklenir.
+  ///
+  /// Daha çok mühendis, daha çok kod, daha çok borç. Borç azaltan rolü
+  /// istiflemeyi kendi kendine dengeliyor: aldığın kafa borcu da
+  /// ekliyor.
+  static const int debtDriftPerTeamSize = 3;
 
   /// Teknik borç [debtRevenuePenaltyThreshold] üstündeyken olasılığa
   /// eklenen pay. Borçlu kod daha çok sürpriz üretir.

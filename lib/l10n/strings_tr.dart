@@ -164,6 +164,18 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.levelMid: 'Mid',
   StringKey.levelSenior: 'Senior',
   StringKey.levelDevops: 'DevOps',
+  StringKey.roleJuniorPitch:
+      'En ucuzu ve ekibe en çok moral katanı. Karşılığında en çok '
+      'teknik borcu da o üretiyor.',
+  StringKey.roleMidPitch:
+      'Gelir makinesi: maaş başına en çok geliri o getiriyor. Borca '
+      've morale dokunmuyor — işini yapıp gidiyor.',
+  StringKey.roleSeniorPitch:
+      'Her işi yapar: gelir getirir, borcu eritir, morali yükseltir. '
+      'Ekibin en pahalı üyesi.',
+  StringKey.roleDevopsPitch:
+      'Teknik borcu en hızlı eriten rol. İkincisi birincisi kadar '
+      'fayda vermiyor; bir ordu kurmak sorunu çözmüyor.',
 
   // --- Sözlük ekranı ---
   StringKey.glossaryTitle: 'Sözlük',

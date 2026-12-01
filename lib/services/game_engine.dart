@@ -90,6 +90,60 @@ abstract final class GameEngine {
         .round();
   }
 
+  /// Ekibin bu hafta uygulanacak toplam borç ve moral etkisi.
+  ///
+  /// Katkılar **azalan verimle** toplanıyor: en güçlü katkı tam,
+  /// sonrakiler giderek daha az sayılıyor. Düz toplama, borç azaltan
+  /// rolü üst üste almayı bedava bir kazanca çeviriyordu — iki DevOps
+  /// borcun tavanı olan haftalık artışını tamamen iptal ediyor ve
+  /// oyunun ana öldürme koşulunu kapatıyordu. Ölçümde bu strateji
+  /// %90 kazanıyordu ve kaybettiği oyunlarda bile sebep borç değildi.
+  ///
+  /// Moral katkısı ayrıca [GameBalance.passiveMoraleCeiling] üstünde
+  /// hiç uygulanmıyor: iyi bir ekip seni batmaktan korur, coşkuya
+  /// çıkarmaz.
+  static GameEffect teamEffect(GameState state) {
+    final raw = state.rawTeamEffects.toList(growable: false);
+    final morale = state.teamMorale >= GameBalance.passiveMoraleCeiling
+        ? 0
+        : _stacked(raw.map((e) => e.moraleDelta));
+
+    return GameEffect(
+      techDebtDelta: _stacked(raw.map((e) => e.techDebtDelta)),
+      moraleDelta: morale,
+    );
+  }
+
+  /// Katkıları azalan verimle toplar.
+  ///
+  /// Pozitif ve negatif katkılar ayrı ayrı işleniyor: ceza üreten
+  /// kişilerin de ikincisi birincisi kadar ağır basmıyor. Her iki
+  /// yönde de mutlak değeri en büyük olan tam sayılıyor.
+  static int _stacked(Iterable<int> values) {
+    var total = 0;
+    for (final sign in [1, -1]) {
+      final sameSign =
+          values.where((v) => v.sign == sign).map((v) => v.abs()).toList()
+            ..sort((a, b) => b.compareTo(a));
+      for (var i = 0; i < sameSign.length; i++) {
+        final factor = i < GameBalance.stackingFalloff.length
+            ? GameBalance.stackingFalloff[i]
+            : GameBalance.stackingFalloffTail;
+        total += sign * (sameSign[i] * factor).round();
+      }
+    }
+    return total;
+  }
+
+  /// Moralin bu haftaki doğal aşınması (yüzde puanı, pozitif sayı).
+  ///
+  /// Ekip büyüdükçe artıyor: aynı özen daha çok kişiye yetmiyor.
+  static int moraleDecay(GameState state) => min(
+    GameBalance.maxWeeklyMoraleDecay,
+    GameBalance.weeklyMoraleDecay +
+        state.team.length ~/ GameBalance.moraleDecayPerTeamSize,
+  );
+
   /// Verilen haftada teknik borcun doğal haftalık artışı (yüzde puanı).
   ///
   /// Hafta ilerledikçe hızlanır: kod tabanı büyüdükçe aynı özen daha az
@@ -105,7 +159,11 @@ abstract final class GameEngine {
   }
 
   /// Teknik borcun doğal artışı ve yüksek borcun moral cezası.
-  static GameEffect debtPressure(int techDebt, {int week = 1}) {
+  static GameEffect debtPressure(
+    int techDebt, {
+    int week = 1,
+    int teamSize = 0,
+  }) {
     var moralePenalty = 0;
     if (techDebt >= GameBalance.debtMoralePenaltyThreshold) {
       moralePenalty = GameBalance.debtMoralePenalty;
@@ -113,8 +171,11 @@ abstract final class GameEngine {
         moralePenalty *= 2;
       }
     }
+    // Daha çok mühendis, daha çok kod, daha çok borç. Borç azaltan
+    // rolü istiflemeyi kendi kendine dengeliyor.
+    final teamDrift = teamSize ~/ GameBalance.debtDriftPerTeamSize;
     return GameEffect(
-      techDebtDelta: debtDriftForWeek(week),
+      techDebtDelta: debtDriftForWeek(week) + teamDrift,
       moraleDelta: -moralePenalty,
     );
   }
@@ -250,13 +311,19 @@ abstract final class GameEngine {
     final valuationGrowth = weeklyValuationGrowth(next);
     next = next.copyWith(valuation: next.valuation + valuationGrowth);
 
-    // 5) Ekibin pasif borç/moral etkisi.
-    final teamEffect = next.teamDebtMoraleEffect;
-    next = applyEffect(next, teamEffect);
+    // 5) Ekibin pasif borç/moral etkisi (azalan verimle).
+    final teamPassive = teamEffect(next);
+    next = applyEffect(next, teamPassive);
 
-    // 6) Teknik borcun doğal artışı ve yüksek borç cezası.
-    final debtEffect = debtPressure(next.techDebt, week: next.week);
-    next = applyEffect(next, debtEffect);
+    // 6) Teknik borcun doğal artışı, yüksek borç cezası ve moralin
+    //    doğal aşınması.
+    final debtEffect = debtPressure(
+      next.techDebt,
+      week: next.week,
+      teamSize: next.team.length,
+    );
+    final decay = GameEffect(moraleDelta: -moraleDecay(next));
+    next = applyEffect(next, debtEffect + decay);
 
     // 7) Rakip de bir hafta çalıştı.
     final rivalStep = rivalGrowth(next);
@@ -279,8 +346,8 @@ abstract final class GameEngine {
       state: next,
       action: action,
       actionEffect: actionEffect,
-      teamEffect: teamEffect,
-      debtEffect: debtEffect,
+      teamEffect: teamPassive,
+      debtEffect: debtEffect + decay,
       revenueCollected: revenueCollected,
       valuationGrowth: valuationGrowth,
       rivalGrowth: rivalStep,

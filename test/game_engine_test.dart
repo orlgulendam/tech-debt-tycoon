@@ -317,7 +317,11 @@ void main() {
         result.state.techDebt,
         start.techDebt + 15 + GameEngine.debtDriftForWeek(start.week + 1),
       );
-      expect(result.state.teamMorale, start.teamMorale - 6);
+      // -6 aksiyon, - haftanın doğal moral aşınması
+      expect(
+        result.state.teamMorale,
+        start.teamMorale - 6 - GameEngine.moraleDecay(start),
+      );
     });
 
     test('haftalık gelir kasaya girer', () {
@@ -344,7 +348,11 @@ void main() {
         result.state.techDebt,
         50 - 25 + GameEngine.debtDriftForWeek(start.week + 1),
       );
-      expect(result.state.teamMorale, start.teamMorale + 8);
+      // +8 aksiyon, - haftanın doğal moral aşınması
+      expect(
+        result.state.teamMorale,
+        start.teamMorale + 8 - GameEngine.moraleDecay(start),
+      );
     });
 
     test('ekip motivasyonu bütçeden düşer, morali yükseltir', () {
@@ -355,7 +363,10 @@ void main() {
         random: noEvents,
       );
       expect(result.state.budget, start.budget - 3000 + start.weeklyRevenue);
-      expect(result.state.teamMorale, start.teamMorale + 20);
+      expect(
+        result.state.teamMorale,
+        start.teamMorale + 20 - GameEngine.moraleDecay(start),
+      );
     });
 
     test('işe alım adayı ekibe tekil kimlikle ekler', () {
@@ -1011,6 +1022,117 @@ void main() {
           isNot(contains(echo.eventId)),
         );
       }
+    });
+  });
+
+  group('moral ekonomisi', () {
+    test('moral her hafta doğal olarak aşınır', () {
+      final start = GameState.newGame();
+      expect(GameEngine.moraleDecay(start), GameBalance.weeklyMoraleDecay);
+    });
+
+    test('ekip büyüdükçe aşınma artar ama tavanı var', () {
+      final small = GameState.newGame().copyWith(team: [kJuniorHire]);
+      final big = GameState.newGame().copyWith(
+        team: List.filled(12, kJuniorHire),
+      );
+
+      expect(
+        GameEngine.moraleDecay(big),
+        greaterThan(GameEngine.moraleDecay(small)),
+      );
+      expect(GameEngine.moraleDecay(big), GameBalance.maxWeeklyMoraleDecay);
+    });
+
+    test('pasif ekip morali tavanın üstünde işlemiyor', () {
+      // Oyuncu geri bildirimi: "moral hiç 90'ın altına düşmedi, 5-6
+      // haftadan sonra hep 100'dü." Sebebi buydu: ekibin pasif moral
+      // katkısı koşulsuz birikiyordu.
+      final team = List.filled(4, kSeniorHire);
+      final high = GameState.newGame().copyWith(teamMorale: 95, team: team);
+      final low = GameState.newGame().copyWith(teamMorale: 40, team: team);
+
+      expect(GameEngine.teamEffect(high).moraleDelta, 0);
+      expect(GameEngine.teamEffect(low).moraleDelta, greaterThan(0));
+    });
+
+    test('moral yüksekken ekip onu daha da yükseltemez', () {
+      var state = GameState.newGame().copyWith(
+        teamMorale: 100,
+        team: List.filled(4, kSeniorHire),
+      );
+      final before = state.teamMorale;
+
+      // Morali yükselten bir aksiyon oynamadan birkaç hafta geçir.
+      for (var i = 0; i < 3; i++) {
+        state = GameEngine.playSprint(
+          state,
+          kCleanCodeAction,
+          random: noEvents,
+        ).state.copyWith(clearPendingEvent: true);
+      }
+
+      expect(state.teamMorale, lessThan(before));
+    });
+
+    test('kalabalık ekiple bile moral %100e kilitlenmiyor', () {
+      // 40 hafta boyunca feature ve temiz kod dönüşümlü oynandığında
+      // moral sabit kalmamalı — şikâyetin özü buydu.
+      var state = GameState.newGame().copyWith(
+        team: [kSeniorHire, kSeniorHire, kJuniorHire, kDevOpsHire],
+      );
+      final seen = <int>{};
+
+      for (var i = 0; i < 40 && state.isPlaying; i++) {
+        state = GameEngine.playSprint(
+          state,
+          i.isEven ? kShipFeatureAction : kCleanCodeAction,
+          random: noEvents,
+        ).state.copyWith(clearPendingEvent: true);
+        seen.add(state.teamMorale);
+      }
+
+      expect(seen.length, greaterThan(5), reason: 'moral sabit kalmış');
+      expect(seen.where((m) => m >= 100), isEmpty);
+    });
+  });
+
+  group('pasif etkilerde azalan verim', () {
+    GameState withDevOps(int count) =>
+        GameState.newGame().copyWith(team: List.filled(count, kDevOpsHire));
+
+    test('ikinci kişi birincisi kadar katkı vermiyor', () {
+      final one = GameEngine.teamEffect(withDevOps(1)).techDebtDelta;
+      final two = GameEngine.teamEffect(withDevOps(2)).techDebtDelta;
+
+      expect(one, kDevOpsHire.techDebtEffect);
+      expect(two, greaterThan(one * 2));
+    });
+
+    test('istiflemenin marjinal getirisi hızla tükeniyor', () {
+      // Oyuncu geri bildirimi: "hep DevOps aldım, hiç zorlanmadım."
+      // Ölçüm bu stratejinin %90 kazandığını ve hiç borçtan
+      // kaybetmediğini gösterdi. Düz toplamada dördüncü DevOps da
+      // tam -4 veriyordu; artık neredeyse hiçbir şey katmıyor.
+      final third = GameEngine.teamEffect(withDevOps(3)).techDebtDelta;
+      final fourth = GameEngine.teamEffect(withDevOps(4)).techDebtDelta;
+
+      expect((fourth - third).abs(), lessThanOrEqualTo(1));
+    });
+
+    test('dört DevOps düz toplamanın çok altında kalıyor', () {
+      final offset = GameEngine.teamEffect(withDevOps(4)).techDebtDelta;
+      final naive = kDevOpsHire.techDebtEffect * 4;
+
+      expect(offset, greaterThan(naive));
+      expect(offset.abs(), lessThan(naive.abs() * 0.6));
+    });
+
+    test('ekip büyüdükçe borcun doğal artışı da büyüyor', () {
+      final alone = GameEngine.debtPressure(20, week: 10, teamSize: 0);
+      final crowded = GameEngine.debtPressure(20, week: 10, teamSize: 9);
+
+      expect(crowded.techDebtDelta, greaterThan(alone.techDebtDelta));
     });
   });
 

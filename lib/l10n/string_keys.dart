@@ -135,6 +135,10 @@ enum StringKey {
   levelMid,
   levelSenior,
   levelDevops,
+  roleJuniorPitch,
+  roleMidPitch,
+  roleSeniorPitch,
+  roleDevopsPitch,
 
   // --- Sözlük ekranı ---
   glossaryTitle,

@@ -30,6 +30,22 @@ extension EmployeeLevelStrings on EmployeeLevel {
   };
 }
 
+/// [EmployeeLevel] değerlerinin tek satırlık rol tanıtımı.
+///
+/// Kartta yalnızca sayılar varken Mid-level'ın satırları `%0` ve `%0`
+/// görünüyordu ve oyuncuya "hiçbir şey vadetmiyor" gibi okunuyordu.
+/// Her rolün neden var olduğunu bir cümleyle söylemek, sayıların
+/// anlamını da değiştiriyor.
+extension EmployeeLevelPitch on EmployeeLevel {
+  /// Rolün tek satırlık tanıtımının anahtarı.
+  StringKey get pitchKey => switch (this) {
+    EmployeeLevel.junior => StringKey.roleJuniorPitch,
+    EmployeeLevel.mid => StringKey.roleMidPitch,
+    EmployeeLevel.senior => StringKey.roleSeniorPitch,
+    EmployeeLevel.devops => StringKey.roleDevopsPitch,
+  };
+}
+
 /// [GlossaryCategory] değerlerini metin anahtarlarına eşler.
 extension GlossaryCategoryStrings on GlossaryCategory {
   /// Kategorinin kullanıcıya gösterilecek adının anahtarı.

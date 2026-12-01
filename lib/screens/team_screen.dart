@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
+import '../services/game_engine.dart';
 import '../theme/theme.dart';
 import '../widgets/widgets.dart';
 
@@ -181,7 +182,7 @@ class _TeamSummary extends ConsumerWidget {
                     style: textTheme.bodySmall,
                   ),
                 ),
-                EffectSummary(state.teamDebtMoraleEffect),
+                EffectSummary(GameEngine.teamEffect(state)),
               ],
             ),
           ],

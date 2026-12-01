@@ -91,7 +91,7 @@ class GameState {
   ///
   /// Seninkinden yüksek: oyun "önde başlayıp korumaya" değil,
   /// "geriden gelip geçmeye" kuruluyor.
-  static const int initialRivalValuation = 70000;
+  static const int initialRivalValuation = 82000;
 
   /// Yüzde cinsinden ölçeklerin alt ve üst sınırı.
   static const int minPercent = 0;
@@ -259,14 +259,16 @@ class GameState {
   /// Negatifse şirket her hafta para kaybediyor.
   int get netWeeklyCashFlow => weeklyRevenue + totalTeamRevenue - totalSalaries;
 
-  /// Ekibin her hafta duruma uygulanan toplam borç ve moral etkisi.
+  /// Ekibin **ham** haftalık borç ve moral katkıları.
   ///
   /// Nakit tarafı burada değil [netWeeklyCashFlow] içinde; bkz.
   /// [Employee.weeklyDebtMoraleEffect].
-  GameEffect get teamDebtMoraleEffect => team.fold(
-    GameEffect.none,
-    (total, employee) => total + employee.weeklyDebtMoraleEffect,
-  );
+  ///
+  /// Bunlar düz toplanmıyor — azalan verim uygulanıyor ve o kural
+  /// denge sabitlerine bağlı olduğu için motorda duruyor
+  /// (`GameEngine.teamEffect`). Model katmanı `lib/data`'yı bilmiyor.
+  Iterable<GameEffect> get rawTeamEffects =>
+      team.map((employee) => employee.weeklyDebtMoraleEffect);
 
   /// Unicorn hedefine ilerleme (0.0 - 1.0 arası).
   double get unicornProgress =>

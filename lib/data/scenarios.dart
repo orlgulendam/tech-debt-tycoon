@@ -24,7 +24,7 @@ const List<StartScenario> kStartScenarios = [
     weeklyRevenue: 2000,
     techDebt: 10,
     teamMorale: 75,
-    rivalValuation: 70000,
+    rivalValuation: 82000,
     speakerId: 'mert',
     openingLine:
         'Ofis dediğimiz yer benim evin bodrumu ama bir ürünümüz var ve '
@@ -48,7 +48,7 @@ const List<StartScenario> kStartScenarios = [
     // İlk denemede 180.000$ verilmişti: bileşik büyüme yüzünden rakip
     // 21. haftada unicorn oluyor ve dengeli oyun bile %22 kazanıyordu.
     // Senaryo zor olmalı, kapalı değil.
-    rivalValuation: 128000,
+    rivalValuation: 104000,
     speakerId: 'mert',
     openingLine:
         'Para geldi. Şimdi kötü haber: yatırımcı on sekiz ayda on katına '
@@ -70,7 +70,7 @@ const List<StartScenario> kStartScenarios = [
     weeklyRevenue: 4500,
     techDebt: 45,
     teamMorale: 60,
-    rivalValuation: 95000,
+    rivalValuation: 90000,
     speakerId: 'zeynep',
     openingLine:
         'Hoş geldin. Önce şunu bil: bu kodu yazanlar gitti, '

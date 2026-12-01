@@ -243,24 +243,29 @@ void main() {
 
   group('ipuçları ve reklam', () {
     test('ücretsiz haklar bitince ipucu kullanılamaz', () {
-      final h = harness();
+      // Hakları tüketilmiş bir oyunla başlıyoruz. Hafta hafta oynayarak
+      // tüketmek hedef tamamlatıp **ek** ipucu hakkı kazandırıyor ve
+      // ölçmek istediğimiz şeyi bulandırıyordu.
+      final h = harness(
+        saved: GameState.newGame().copyWith(
+          usedFreeHints: GameBalance.freeHintsPerGame,
+        ),
+      );
       final controller = h.container.read(gameControllerProvider.notifier);
 
-      for (var i = 0; i < GameBalance.freeHintsPerGame; i++) {
-        expect(controller.useHint(), isTrue, reason: '${i + 1}. ipucu');
-      }
-      expect(controller.useHint(), isFalse);
       expect(h.container.read(remainingHintsProvider), 0);
+      expect(controller.useHint(), isFalse);
     });
 
     test('reklam izlenince danışman tutulur ve hak eklenir', () async {
-      final h = harness(ads: const StubAdService(AdOutcome.rewarded));
+      final h = harness(
+        ads: const StubAdService(AdOutcome.rewarded),
+        saved: GameState.newGame().copyWith(
+          usedFreeHints: GameBalance.freeHintsPerGame,
+        ),
+      );
       final controller = h.container.read(gameControllerProvider.notifier);
 
-      // Önce bütün ücretsiz hakları tüket.
-      for (var i = 0; i < GameBalance.freeHintsPerGame; i++) {
-        controller.useHint();
-      }
       expect(controller.useHint(), isFalse);
 
       final outcome = await controller.watchAdForHint();
@@ -268,6 +273,40 @@ void main() {
       expect(outcome, AdOutcome.rewarded);
       expect(h.container.read(gameControllerProvider).hiredConsultants, 1);
       expect(controller.useHint(), isTrue);
+    });
+
+    test('aynı hafta ikinci kez sormak hak harcamaz', () {
+      // Tavsiye tamamen durumdan türetiliyor; durum değişmediyse
+      // oyuncu aynı cümleyi görüyor. İkinci kez ödetmek hataydı.
+      final h = harness();
+      final controller = h.container.read(gameControllerProvider.notifier);
+      final before = h.container.read(remainingHintsProvider);
+
+      expect(controller.useHint(), isTrue);
+      final afterFirst = h.container.read(remainingHintsProvider);
+
+      expect(controller.useHint(), isTrue);
+      expect(controller.useHint(), isTrue);
+
+      expect(afterFirst, before - 1);
+      expect(h.container.read(remainingHintsProvider), afterFirst);
+      expect(h.container.read(gameControllerProvider).hintPaidThisWeek, isTrue);
+    });
+
+    test('hafta ilerleyince yeniden hak harcanır', () {
+      final h = harness();
+      final controller = h.container.read(gameControllerProvider.notifier);
+
+      controller.useHint();
+      final afterFirst = h.container.read(remainingHintsProvider);
+      _advanceWeek(h.container);
+
+      expect(
+        h.container.read(gameControllerProvider).hintPaidThisWeek,
+        isFalse,
+      );
+      expect(controller.useHint(), isTrue);
+      expect(h.container.read(remainingHintsProvider), afterFirst - 1);
     });
 
     test('reklam başarısız olursa hak verilmez', () async {
@@ -541,6 +580,18 @@ GameRecord _record(
   lossReason: outcome == GameStatus.lost ? LossReason.bankruptcy : null,
   ctoNote: 'won_clean',
 );
+
+/// Bir hafta ilerletir.
+///
+/// İpucu hakkı artık haftalık olduğu için, hak tüketimini ölçen
+/// testlerin hafta atlaması gerekiyor. Aksiyonlar dönüşümlü: aynı
+/// aksiyonu üst üste oynamak yankı tetikleyip bekleyen bir kart
+/// bırakıyor ve sonraki sprint'i engelliyor.
+void _advanceWeek(ProviderContainer container) {
+  final controller = container.read(gameControllerProvider.notifier);
+  final week = container.read(gameControllerProvider).week;
+  controller.playSprint(week.isEven ? kCleanCodeAction : kRefactorAction);
+}
 
 /// Testlerde deterministik rastgelelik.
 class _ScriptedRandom implements Random {

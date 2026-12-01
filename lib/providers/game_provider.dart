@@ -126,9 +126,19 @@ class GameController extends Notifier<GameState> {
   /// Ücretsiz bir ipucu hakkı harcar.
   ///
   /// Hak kalmadıysa `false` döner; UI o zaman reklam teklif eder.
+  ///
+  /// Aynı hafta ikinci kez sorulursa hak **harcanmaz**: tavsiye tamamen
+  /// o anki durumdan türetiliyor, durum değişmediyse oyuncu zaten aynı
+  /// cümleyi görüyor. Bunun için ikinci kez ödetmek hata olurdu.
   bool useHint() {
+    if (state.hintPaidThisWeek) return true;
     if (!GameEngine.canUseHint(state)) return false;
-    _commit(state.copyWith(usedFreeHints: state.usedFreeHints + 1));
+    _commit(
+      state.copyWith(
+        usedFreeHints: state.usedFreeHints + 1,
+        lastHintWeek: state.week,
+      ),
+    );
     return true;
   }
 

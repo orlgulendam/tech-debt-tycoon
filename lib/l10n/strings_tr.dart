@@ -56,6 +56,8 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.hintReasonLabel: 'Neden?',
   StringKey.hintMetricLabel: 'İlgili metrik',
   StringKey.hintFreeRemaining: '{count} ücretsiz ipucu hakkın kaldı',
+  StringKey.hintAlreadyPaidThisWeek:
+      'Bu hafta zaten sordun — tekrar bakmak hak harcamıyor.',
   StringKey.hintNoFreeLeft:
       'Ücretsiz ipuçları bitti. Danışman bedava çalışmıyor.',
   StringKey.hintWatchAdButton: 'Reklam izle, danışman tut',

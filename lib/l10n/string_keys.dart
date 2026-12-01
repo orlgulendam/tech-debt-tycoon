@@ -57,6 +57,7 @@ enum StringKey {
   hintMetricLabel,
   hintFreeRemaining,
   hintNoFreeLeft,
+  hintAlreadyPaidThisWeek,
   hintWatchAdButton,
   hintAskButton,
   hintEverythingFine,

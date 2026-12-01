@@ -53,6 +53,7 @@ class GameState {
     this.seenEventIds = const [],
     this.actionCounts = const {},
     this.scenarioId = defaultScenarioId,
+    this.lastHintWeek,
     this.lastActionId,
     this.actionStreak = 0,
     this.completedObjectiveIds = const [],
@@ -126,11 +127,12 @@ class GameState {
   /// * 5 — rakip şirket: `rivalValuation`.
   /// * 6 — aksiyon yankıları: `lastActionId`, `actionStreak`.
   /// * 7 — başlangıç senaryoları: `scenarioId`.
+  /// * 8 — haftalık ipucu hakkı: `lastHintWeek`.
   ///
   /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
   /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
   /// okunur.
-  static const int schemaVersion = 7;
+  static const int schemaVersion = 8;
 
   // --- Durum alanları ----------------------------------------------------
 
@@ -193,6 +195,16 @@ class GameState {
   /// Hem görev koşulları hem de oyun sonu karnesindeki "nasıl oynadın"
   /// özeti bunu okuyor.
   final Map<String, int> actionCounts;
+
+  /// Danışmana en son hangi hafta soruldu.
+  ///
+  /// Kural: **bir hafta, bir ipucu hakkı.** Tavsiye tamamen o anki
+  /// durumdan türetiliyor; durum değişmediyse aynı cümle için ikinci
+  /// kez hak harcatmak oyuncuyu cezalandırmak olurdu.
+  final int? lastHintWeek;
+
+  /// Bu hafta danışmana zaten soruldu mu?
+  bool get hintPaidThisWeek => lastHintWeek == week;
 
   /// Bu oyunun başlangıç senaryosu.
   ///
@@ -359,6 +371,7 @@ class GameState {
     List<String>? seenEventIds,
     Map<String, int>? actionCounts,
     String? scenarioId,
+    int? lastHintWeek,
     String? lastActionId,
     int? actionStreak,
     List<String>? completedObjectiveIds,
@@ -385,6 +398,7 @@ class GameState {
     seenEventIds: seenEventIds ?? this.seenEventIds,
     actionCounts: actionCounts ?? this.actionCounts,
     scenarioId: scenarioId ?? this.scenarioId,
+    lastHintWeek: lastHintWeek ?? this.lastHintWeek,
     lastActionId: lastActionId ?? this.lastActionId,
     actionStreak: actionStreak ?? this.actionStreak,
     completedObjectiveIds: completedObjectiveIds ?? this.completedObjectiveIds,
@@ -412,6 +426,7 @@ class GameState {
     'seenEventIds': seenEventIds,
     'actionCounts': actionCounts,
     'scenarioId': scenarioId,
+    'lastHintWeek': lastHintWeek,
     'lastActionId': lastActionId,
     'actionStreak': actionStreak,
     'completedObjectiveIds': completedObjectiveIds,
@@ -474,6 +489,7 @@ class GameState {
             }
           : const {},
       scenarioId: json['scenarioId'] as String? ?? defaultScenarioId,
+      lastHintWeek: json['lastHintWeek'] as int?,
       lastActionId: json['lastActionId'] as String?,
       actionStreak: readInt(json['actionStreak']),
       completedObjectiveIds: rawObjectives is List
@@ -516,6 +532,7 @@ class GameState {
       listEquals(other.completedObjectiveIds, completedObjectiveIds) &&
       _mapEquals(other.actionCounts, actionCounts) &&
       other.scenarioId == scenarioId &&
+      other.lastHintWeek == lastHintWeek &&
       other.lastActionId == lastActionId &&
       other.actionStreak == actionStreak &&
       listEquals(other.seenChapterIds, seenChapterIds) &&
@@ -544,6 +561,7 @@ class GameState {
     listHash(completedObjectiveIds),
     listHash(actionCounts.keys.toList()..sort()),
     scenarioId,
+    lastHintWeek,
     lastActionId,
     actionStreak,
     listHash(seenChapterIds),

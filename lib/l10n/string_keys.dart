@@ -178,6 +178,8 @@ enum StringKey {
   gameOverRestartButton,
   gameOverShareButton,
   gameOverShareFailed,
+  gameOverShareCopied,
+  gameOverShareDownloaded,
   gameOverScoreCardTitle,
   gameOverPlayStyle,
   gameOverShareSubject,

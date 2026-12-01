@@ -1,5 +1,27 @@
 import 'dart:typed_data';
 
+/// Paylaşma girişiminin sonucu.
+///
+/// `bool` yetmiyordu: paylaşım sayfası açılamadığında oyuncuya eli boş
+/// "başarısız" demek yerine metni panoya kopyalayıp görseli indirmek
+/// istiyoruz ve kullanıcıya **ne olduğunu** söylemek gerekiyor.
+enum ShareOutcome {
+  /// Sistemin paylaşım sayfası açıldı.
+  shared,
+
+  /// Paylaşım sayfası yok; metin panoya kopyalandı.
+  copied,
+
+  /// Metin panoya kopyalandı ve görsel cihaza indirildi (web).
+  copiedAndDownloaded,
+
+  /// Hiçbiri olmadı.
+  failed;
+
+  /// Oyuncuya gösterilecek bir şey yapıldı mı?
+  bool get isSuccess => this != ShareOutcome.failed;
+}
+
 /// Oyun sonucunu paylaşma.
 ///
 /// Soyut tutulmasının nedeni testler: gerçek paylaşım sayfası platform
@@ -10,9 +32,7 @@ abstract interface class ShareService {
   ///
   /// [imageBytes] verilmezse yalnızca metin paylaşılır — görsel üretimi
   /// başarısız olduğunda oyuncunun eli boş kalmasın.
-  ///
-  /// Paylaşım sayfası açılabildiyse `true` döner.
-  Future<bool> shareScore({
+  Future<ShareOutcome> shareScore({
     required String text,
     required String subject,
     required String fileName,
@@ -22,10 +42,10 @@ abstract interface class ShareService {
 
 /// Testlerde kullanılan, paylaşılanı kaydeden uygulama.
 class RecordingShareService implements ShareService {
-  RecordingShareService({this.succeeds = true});
+  RecordingShareService({this.outcome = ShareOutcome.shared});
 
-  /// Çağrı başarılı sayılsın mı?
-  final bool succeeds;
+  /// Çağrının döneceği sonuç.
+  final ShareOutcome outcome;
 
   /// Son paylaşılan metin.
   String? lastText;
@@ -37,7 +57,7 @@ class RecordingShareService implements ShareService {
   int shareCount = 0;
 
   @override
-  Future<bool> shareScore({
+  Future<ShareOutcome> shareScore({
     required String text,
     required String subject,
     required String fileName,
@@ -46,6 +66,6 @@ class RecordingShareService implements ShareService {
     shareCount++;
     lastText = text;
     lastImageByteCount = imageBytes?.length;
-    return succeeds;
+    return outcome;
   }
 }

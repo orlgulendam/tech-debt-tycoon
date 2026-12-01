@@ -349,7 +349,7 @@ void main() {
               lossReason: LossReason.serverMeltdown,
             ),
           ),
-          share: RecordingShareService(succeeds: false),
+          share: RecordingShareService(outcome: ShareOutcome.failed),
         ),
       );
       await tester.pumpAndSettle();
@@ -362,6 +362,38 @@ void main() {
       await tester.pump();
 
       expect(find.text(strings[StringKey.gameOverShareFailed]), findsOneWidget);
+    });
+
+    testWidgets('paylaşım penceresi yoksa ne olduğu söylenir', (tester) async {
+      // Tarayıcıda navigator.share çoğu zaman yok. Sessizce bir şey
+      // yapmamak oyuncuya "buton bozuk" olarak görünüyordu.
+      useTallPhone(tester);
+      await tester.pumpWidget(
+        app(
+          readyStorage(
+            gameState: GameState.newGame().copyWith(
+              status: GameStatus.lost,
+              lossReason: LossReason.serverMeltdown,
+            ),
+          ),
+          share: RecordingShareService(
+            outcome: ShareOutcome.copiedAndDownloaded,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.runAsync(() async {
+        await tester.tap(find.text(strings[StringKey.gameOverShareButton]));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.text(strings[StringKey.gameOverShareDownloaded]),
+        findsOneWidget,
+      );
     });
 
     testWidgets('yeniden dene oyunu sıfırlar', (tester) async {

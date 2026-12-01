@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
+import '../services/share_service.dart';
 import '../theme/theme.dart';
 import 'sheets/scenario_sheet.dart';
 import 'capture_boundary.dart';
@@ -69,7 +70,7 @@ class _GameOverCardState extends ConsumerState<GameOverCard>
       'crises': '${state.resolvedCrises}',
     });
 
-    final shared = await ref
+    final outcome = await ref
         .read(shareServiceProvider)
         .shareScore(
           text: text,
@@ -81,15 +82,22 @@ class _GameOverCardState extends ConsumerState<GameOverCard>
     if (!mounted) return;
     setState(() => _sharing = false);
 
-    if (shared) {
-      unawaited(haptics.success());
-      return;
-    }
+    // Paylaşım sayfası açıldıysa söylenecek bir şey yok; oyuncu zaten
+    // sistemin kendi arayüzünü gördü. Diğer durumlarda ne olduğunu
+    // söylemek şart: sessizce bir şey yapmak "çalışmıyor" demektir.
+    unawaited(outcome.isSuccess ? haptics.success() : haptics.warning());
 
-    unawaited(haptics.warning());
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(strings[StringKey.gameOverShareFailed])),
-    );
+    final message = switch (outcome) {
+      ShareOutcome.shared => null,
+      ShareOutcome.copied => strings[StringKey.gameOverShareCopied],
+      ShareOutcome.copiedAndDownloaded =>
+        strings[StringKey.gameOverShareDownloaded],
+      ShareOutcome.failed => strings[StringKey.gameOverShareFailed],
+    };
+    if (message == null) return;
+
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

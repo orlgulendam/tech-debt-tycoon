@@ -211,6 +211,10 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.gameOverCtoNoteLabel: 'CTO Notu',
   StringKey.gameOverRestartButton: 'Yeniden Dene',
   StringKey.gameOverShareButton: 'Skorunu Paylaş',
+  StringKey.gameOverShareCopied:
+      'Bu cihazda paylaşım penceresi yok; karne metni panoya kopyalandı.',
+  StringKey.gameOverShareDownloaded:
+      'Metin panoya kopyalandı, karne görseli indirildi.',
   StringKey.gameOverShareFailed: 'Paylaşım açılamadı.',
   StringKey.gameOverScoreCardTitle: 'CTO Karnesi',
   StringKey.gameOverPlayStyle:

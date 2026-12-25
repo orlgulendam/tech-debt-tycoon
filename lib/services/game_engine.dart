@@ -3,6 +3,7 @@ import 'dart:math';
 import '../data/action_echoes.dart';
 import '../data/actions.dart';
 import '../data/chapters.dart';
+import '../data/code_reviews.dart';
 import '../data/events.dart';
 import '../data/objectives.dart';
 import '../data/game_balance.dart';
@@ -20,6 +21,21 @@ import '../models/models.dart';
 /// 2. Hafta sonunda olay kartı çıkabilir → [SprintResult.triggeredEvent]
 /// 3. Oyuncu olayı karara bağlar → [resolveEvent]
 abstract final class GameEngine {
+  /// Değerleme geçmişine bu haftanın değerini ekler.
+  ///
+  /// Liste [GameState.valuationHistoryLength] hafta ile sınırlı: kayıt
+  /// dosyası bütün oyunun geçmişini taşımak zorunda değil ve eğilim
+  /// çizgisi de o kadarını gösteriyor. Taşanlar baştan düşüyor.
+  static List<int> pushValuation(GameState state) {
+    final liste = [...state.valuationHistory, state.valuation];
+    if (liste.length <= GameState.valuationHistoryLength) {
+      return List.unmodifiable(liste);
+    }
+    return List.unmodifiable(
+      liste.sublist(liste.length - GameState.valuationHistoryLength),
+    );
+  }
+
   /// Bir efekti duruma uygular ve yüzdeleri 0-100 aralığına sıkıştırır.
   ///
   /// Bütçe bilinçli olarak sıkıştırılmaz: negatife düşmesi iflas demektir ve
@@ -263,6 +279,12 @@ abstract final class GameEngine {
         'Önce resolveEvent çağrılmalı.',
       );
     }
+    if (state.hasPendingReview) {
+      throw StateError(
+        'Cevap bekleyen bir kod incelemesi var: ${state.pendingReviewId}. '
+        'Önce resolveCodeReview çağrılmalı.',
+      );
+    }
     if (action.kind == GameActionKind.hire && hire == null) {
       throw ArgumentError('İşe alım aksiyonu için bir aday verilmeli.');
     }
@@ -341,6 +363,12 @@ abstract final class GameEngine {
     // 8) Hafta ilerler.
     next = next.copyWith(week: next.week + 1);
 
+    // 8a) Haftanın değerlemesi eğilim çizgisine yazılır.
+    //
+    // Hafta ilerledikten *sonra* yazılıyor: çizgi "bu hafta nereye
+    // geldik" sorusunun cevabı, "geçen hafta neredeydik" değil.
+    next = next.copyWith(valuationHistory: pushValuation(next));
+
     // 8b) Terfiler: hak kazanan junior'lar yükselir.
     final promotions = applyPromotions(next);
     next = next.copyWith(team: promotions.team);
@@ -351,8 +379,16 @@ abstract final class GameEngine {
 
     // 10) Olay kartı çekilişi.
     final event = rollEvent(next, rng);
+    CodeReviewCard? review;
     if (event != null) {
       next = next.copyWith(pendingEventId: event.id);
+    } else {
+      // 10b) Olay çıkmadıysa kod incelemesi sorusu gelebilir. İkisi aynı
+      // hafta açılmıyor: üst üste iki karar oyuncuyu savuruyor.
+      review = rollCodeReview(next, rng);
+      if (review != null) {
+        next = next.copyWith(pendingReviewId: review.id);
+      }
     }
 
     // 11) Kazanma/kaybetme kontrolü.
@@ -372,6 +408,7 @@ abstract final class GameEngine {
       promoted: promotions.promoted,
       hiredEmployee: hiredEmployee,
       triggeredEvent: event,
+      triggeredReview: review,
     );
   }
 
@@ -640,6 +677,148 @@ abstract final class GameEngine {
       state: next,
       card: card,
       choice: choice,
+    );
+  }
+
+  // --- Kod incelemeleri --------------------------------------------------
+
+  /// Bu hafta sorulabilecek kod incelemesi sorusu (yoksa `null`).
+  ///
+  /// Havuz haftaya göre açılıyor: soruların `minWeek` değerleri kolaydan
+  /// zora doğru arttığı için oyuncu oyun ilerledikçe daha zor desenlerle
+  /// karşılaşıyor. Görülmüş sorular havuz tükenene kadar tekrar
+  /// gelmiyor; tükenince baştan başlıyor ki uzun oyunlarda soru bitmesin.
+  static CodeReviewCard? rollCodeReview(GameState state, Random random) {
+    if (state.hasPendingReview) return null;
+
+    // Planlanmış takip soruları rastgele çekilişin önüne geçiyor ve
+    // bekleme dönemine takılmıyor: oyuncunun kendi cevabının sonucu
+    // şansa bırakılacak bir şey değil.
+    final takip = dueScheduledReview(state);
+    if (takip != null) return takip;
+
+    if (state.week <= GameBalance.codeReviewGraceWeeks) return null;
+    if (random.nextDouble() >= GameBalance.codeReviewChance) return null;
+
+    // Takip soruları havuzda yok: yalnızca kendilerini doğuran cevap
+    // verildiyse gelirler, yoksa bağlamsız bir sahne açılırdı.
+    final uygun = kCodeReviews
+        .where((card) => !card.isFollowUp && card.minWeek <= state.week)
+        .toList(growable: false);
+    if (uygun.isEmpty) return null;
+
+    final gorulmemis = uygun
+        .where((card) => !state.seenReviewIds.contains(card.id))
+        .toList(growable: false);
+    final havuz = gorulmemis.isNotEmpty ? gorulmemis : uygun;
+
+    return havuz[random.nextInt(havuz.length)];
+  }
+
+  /// Zamanı gelmiş planlanmış takip sorusu (varsa).
+  ///
+  /// Birden fazla varsa en erken planlanan önce gelir; aynı hafta iki
+  /// sonucun üst üste binmesi anlatıyı karıştırırdı.
+  static CodeReviewCard? dueScheduledReview(GameState state) {
+    String? bestId;
+    var bestWeek = 1 << 30;
+
+    for (final entry in state.scheduledReviews.entries) {
+      if (entry.value > state.week) continue;
+      if (entry.value < bestWeek) {
+        bestWeek = entry.value;
+        bestId = entry.key;
+      }
+    }
+
+    return bestId == null ? null : codeReviewById(bestId);
+  }
+
+  /// Bir cevabın kaynaklara etkisi.
+  ///
+  /// Doğru cevap borcu düşürüp morali ve değerlemeyi artırıyor; yanlış
+  /// cevap borcu artırıp morali düşürüyor. Ceza ödülden büyük: yanlış
+  /// deseni seçmek gerçek hayatta da düzeltmekten pahalı.
+  static GameEffect reviewEffect(CodeReviewCard card, {required bool correct}) {
+    final anahtar = card.difficulty.name;
+    if (correct) {
+      final zorlukCarpani = switch (card.difficulty) {
+        ReviewDifficulty.easy => 1,
+        ReviewDifficulty.medium => 2,
+        ReviewDifficulty.hard => 3,
+      };
+      return GameEffect(
+        techDebtDelta: -(GameBalance.reviewDebtReward[anahtar] ?? 3),
+        moraleDelta: GameBalance.reviewMoraleReward,
+        valuationDelta: GameBalance.reviewValuationReward * zorlukCarpani,
+      );
+    }
+    return GameEffect(
+      techDebtDelta: GameBalance.reviewDebtPenalty[anahtar] ?? 4,
+      moraleDelta: -GameBalance.reviewMoralePenalty,
+    );
+  }
+
+  /// Cevap bekleyen kod incelemesini oyuncunun seçimiyle kapatır.
+  ///
+  /// Seçenek [card] içinde yoksa ya da durumda bekleyen soru bu kart
+  /// değilse hata atar.
+  static ReviewResolution resolveCodeReview(
+    GameState state,
+    CodeReviewCard card,
+    CodeOption option,
+  ) {
+    if (state.pendingReviewId != card.id) {
+      throw StateError(
+        'Bekleyen soru "${state.pendingReviewId}", "${card.id}" değil.',
+      );
+    }
+    // Kimlik karşılaştırması yetmiyor: bütün kartlar 'a', 'b', 'c'
+    // kimliklerini kullanıyor, yani başka bir kartın seçeneği kimlik
+    // kontrolünden geçip yanlış `isCorrect` değeriyle puanlanabilirdi.
+    // Nesnenin kartın kendi listesinden geldiğini doğruluyoruz.
+    if (!identical(card.optionById(option.id), option)) {
+      throw ArgumentError(
+        '"${option.id}" seçeneği "${card.id}" sorusuna ait değil.',
+      );
+    }
+    // Kimlik kontrolünden geçtiyse nesne kartın kendi listesinden geliyor.
+    final kartinSecenegi = option;
+
+    // Puanlamada kartın kendi nesnesi esas alınıyor, çağıranın verdiği
+    // değil: doğruluk bilgisinin tek kaynağı içerik dosyası.
+    final dogru = kartinSecenegi.isCorrect;
+    final effect = reviewEffect(card, correct: dogru);
+
+    // Bu kart planlanmış bir takipse artık beklemiyor.
+    final planlanan = Map<String, int>.from(state.scheduledReviews)
+      ..remove(card.id);
+
+    // Seçim yeni bir takip doğuruyorsa sıraya gir. Görülmüş bir soruyu
+    // yeniden planlamıyoruz: aynı sahne iki kez oynamasın.
+    final takipId = kartinSecenegi.followUpId;
+    if (takipId != null && !state.seenReviewIds.contains(takipId)) {
+      planlanan[takipId] = state.week + kartinSecenegi.followUpDelayWeeks;
+    }
+
+    var next = applyEffect(state, effect);
+    next = next.copyWith(
+      clearPendingReview: true,
+      seenReviewIds: state.seenReviewIds.contains(card.id)
+          ? state.seenReviewIds
+          : [...state.seenReviewIds, card.id],
+      correctReviews: dogru ? state.correctReviews + 1 : state.correctReviews,
+      wrongReviews: dogru ? state.wrongReviews : state.wrongReviews + 1,
+      scheduledReviews: planlanan,
+    );
+    next = evaluateOutcome(next);
+
+    return ReviewResolution(
+      previousState: state,
+      state: next,
+      card: card,
+      chosen: kartinSecenegi,
+      effect: effect,
     );
   }
 

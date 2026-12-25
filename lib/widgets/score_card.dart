@@ -165,6 +165,20 @@ class ScoreCard extends ConsumerWidget {
             }),
             style: textTheme.labelSmall,
           ),
+          // Kod incelemesi karnesi: hiç soru gelmediyse satır da yok,
+          // boş bir "0/0 isabet" skorun anlamını zayıflatıyor.
+          if (state.answeredReviews > 0) ...[
+            const SizedBox(height: AppDimens.gapSm),
+            Text(
+              '${strings[StringKey.reviewScoreLabel]}: '
+              '${state.correctReviews}/${state.answeredReviews} '
+              '(%${state.reviewAccuracy} '
+              '${strings[StringKey.reviewAccuracyLabel]})',
+              style: textTheme.labelSmall?.copyWith(
+                color: AppColors.forAccuracy(state.reviewAccuracy),
+              ),
+            ),
+          ],
           const SizedBox(height: AppDimens.gapSm),
           Text(strings[StringKey.appTagline], style: textTheme.labelSmall),
         ],

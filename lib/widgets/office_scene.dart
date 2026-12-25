@@ -16,13 +16,36 @@ import '../theme/theme.dart';
 /// Hiçbir görsel varlığa bağlı değil: her şey kodla çiziliyor, böylece
 /// tema değişirse sahne de değişiyor ve APK'ya tek bir piksel eklemiyor.
 class OfficeScene extends StatefulWidget {
-  const OfficeScene({required this.state, super.key, this.height = 150});
+  const OfficeScene({
+    required this.state,
+    super.key,
+    this.height = 150,
+    this.rounded = true,
+  });
 
   /// Çizilecek oyun durumu.
   final GameState state;
 
   /// Sahnenin yüksekliği.
   final double height;
+
+  /// Köşeler yuvarlatılsın mı?
+  ///
+  /// Kahraman bandın içinde `false`: orada sahne ekranın iki kenarına
+  /// dayanıyor ve bandın degradesiyle kaynaşıyor. Yuvarlak köşe o
+  /// yerleşimde sahneyi "bandın içindeki kart" gibi gösteriyordu.
+  final bool rounded;
+
+  /// Sahnenin duvar rengi, o anki teknik borca göre.
+  ///
+  /// Kahraman bant degradesini tam bu renkte bitiriyor; yoksa bandın
+  /// bittiği yerde yatay bir basamak görünüyordu. Borç yükseldikçe duvar
+  /// soğuduğu için bandın da onunla birlikte soğuması gerekiyor.
+  static Color wallColorFor(GameState state) => Color.lerp(
+    AppColors.palette.scene.wallClean,
+    AppColors.palette.scene.wallDebt,
+    (state.techDebt / 100).clamp(0.0, 1.0),
+  )!;
 
   @override
   State<OfficeScene> createState() => _OfficeSceneState();
@@ -66,7 +89,9 @@ class _OfficeSceneState extends State<OfficeScene>
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AppDimens.radiusCard),
+      borderRadius: BorderRadius.circular(
+        widget.rounded ? AppDimens.radiusCard : 0,
+      ),
       child: SizedBox(
         height: widget.height,
         width: double.infinity,
@@ -76,6 +101,7 @@ class _OfficeSceneState extends State<OfficeScene>
             painter: _OfficePainter(
               state: widget.state,
               phase: _controller.value,
+              scene: AppColors.palette.scene,
             ),
           ),
         ),
@@ -86,9 +112,22 @@ class _OfficeSceneState extends State<OfficeScene>
 
 /// Ofis sahnesini çizen boyacı.
 class _OfficePainter extends CustomPainter {
-  _OfficePainter({required this.state, required this.phase});
+  _OfficePainter({
+    required this.state,
+    required this.phase,
+    required this.scene,
+  });
 
   final GameState state;
+
+  /// Sahnenin renkleri.
+  ///
+  /// Global paletten okunmuyor, dışarıdan veriliyor: [shouldRepaint] eski
+  /// boyacıyla karşılaştırma yapabilsin diye. Getter olsaydı iki taraf da
+  /// yürürlükteki paleti okur, tema değişimi hiç fark edilmezdi — hareket
+  /// azaltma açıkken animasyon da dönmediği için sahne eski renklerde
+  /// kalırdı.
+  final AppSceneColors scene;
 
   /// 0-1 arası döngüsel animasyon fazı.
   final double phase;
@@ -121,11 +160,7 @@ class _OfficePainter extends CustomPainter {
 
     // Duvar. Borç arttıkça ışık soğuyor: ofis fiziksel olarak aynı,
     // hissi değişiyor.
-    final wall = Color.lerp(
-      const Color(0xFFEDE9E1),
-      const Color(0xFFE2DCD2),
-      _debt,
-    )!;
+    final wall = Color.lerp(scene.wallClean, scene.wallDebt, _debt)!;
     canvas.drawRect(
       Rect.fromLTWH(0, 0, size.width, floorY),
       Paint()..color = wall,
@@ -134,13 +169,13 @@ class _OfficePainter extends CustomPainter {
     // Zemin.
     canvas.drawRect(
       Rect.fromLTWH(0, floorY, size.width, size.height - floorY),
-      Paint()..color = const Color(0xFFD9D2C6),
+      Paint()..color = scene.floor,
     );
 
     // Süpürgelik: zeminle duvarı ayıran ince çizgi, derinlik hissi.
     canvas.drawRect(
       Rect.fromLTWH(0, floorY - 3, size.width, 3),
-      Paint()..color = const Color(0xFFCAC2B4),
+      Paint()..color = scene.trim,
     );
   }
 
@@ -156,7 +191,7 @@ class _OfficePainter extends CustomPainter {
 
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect, const Radius.circular(3)),
-      Paint()..color = const Color(0xFFBBD4E8),
+      Paint()..color = scene.sky,
     );
 
     // Rakibin binası. Yarıştaki yeri yüksekliğine yazılı: sen
@@ -178,7 +213,7 @@ class _OfficePainter extends CustomPainter {
       Paint()
         ..color = state.isBehindRival
             ? AppColors.danger.withValues(alpha: 0.55)
-            : const Color(0xFF8FA6B8),
+            : scene.rivalTower,
     );
 
     // Komşu binalar: rakip tek başına durursa sahne boş görünüyor.
@@ -189,7 +224,7 @@ class _OfficePainter extends CustomPainter {
         rect.width * 0.22,
         rect.height * 0.35,
       ),
-      Paint()..color = const Color(0xFFA8BCCC),
+      Paint()..color = scene.neighborBuilding,
     );
 
     // Pencere çerçevesi.
@@ -198,7 +233,7 @@ class _OfficePainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
-        ..color = const Color(0xFFCAC2B4),
+        ..color = scene.trim,
     );
   }
 
@@ -215,7 +250,7 @@ class _OfficePainter extends CustomPainter {
 
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect, const Radius.circular(3)),
-      Paint()..color = const Color(0xFF3A4350),
+      Paint()..color = scene.serverRack,
     );
 
     // Raf ışıkları. Borç arttıkça yeşilden kırmızıya dönüyor ve
@@ -319,7 +354,7 @@ class _OfficePainter extends CustomPainter {
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(screen, const Radius.circular(2)),
-      Paint()..color = const Color(0xFF232A34),
+      Paint()..color = scene.monitorBody,
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(screen.deflate(2), const Radius.circular(1)),
@@ -346,7 +381,7 @@ class _OfficePainter extends CustomPainter {
         width: 8,
         height: 5,
       ),
-      Paint()..color = const Color(0xFF2E3640),
+      Paint()..color = scene.monitorStand,
     );
 
     // Masa.
@@ -359,13 +394,13 @@ class _OfficePainter extends CustomPainter {
         ),
         const Radius.circular(2),
       ),
-      Paint()..color = const Color(0xFFB08A5E),
+      Paint()..color = scene.deskTop,
     );
     // Masa ayakları.
     for (final dx in [-deskWidth / 2 + 3, deskWidth / 2 - 3]) {
       canvas.drawRect(
         Rect.fromLTWH(cx + dx - 1, deskTop + 6, 2, floorY - deskTop - 6),
-        Paint()..color = const Color(0xFF9A7850),
+        Paint()..color = scene.deskLeg,
       );
     }
 
@@ -411,8 +446,8 @@ class _OfficePainter extends CustomPainter {
 
     final floorY = size.height * 0.78;
     final cups = ((0.6 - _morale) * 10).round().clamp(1, 6);
-    final cup = Paint()..color = const Color(0xFFF0EAE0);
-    final shadow = Paint()..color = const Color(0xFF8A7F70);
+    final cup = Paint()..color = scene.cup;
+    final shadow = Paint()..color = scene.cupShadow;
 
     for (var i = 0; i < cups; i++) {
       // Masaların arasına ve önüne dağılıyorlar; üst üste binmesin
@@ -459,6 +494,7 @@ class _OfficePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_OfficePainter old) =>
+      old.scene != scene ||
       old.phase != phase ||
       old.state.techDebt != state.techDebt ||
       old.state.teamMorale != state.teamMorale ||

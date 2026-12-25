@@ -34,6 +34,10 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.officeChooseAction: 'Bu hafta ne yapıyoruz?',
   StringKey.officeActionsSectionTitle: 'Sprint Aksiyonları',
   StringKey.officeNextWeek: 'Sprint\'i Kapat',
+  StringKey.officeValuationLabel: 'Değerleme',
+  StringKey.officeValuationRising: '▲ %{percent} bu hafta',
+  StringKey.officeValuationFalling: '▼ %{percent} bu hafta',
+  StringKey.officeValuationFlat: 'Bu hafta değişmedi',
   StringKey.officeUnicornProgress: 'Unicorn\'a kalan: {remaining}',
   StringKey.officeRivalLabel: 'Rakip',
   StringKey.officeRivalAhead: 'Rakip önde',
@@ -142,6 +146,29 @@ const Map<StringKey, String> kStringsTr = {
       'Bu karara bağlanmadan yeni bir hafta başlatamazsın. Acelen yoksa '
       'sözlüğe bakıp öyle dön.',
   StringKey.eventPendingButton: 'Karara dön',
+
+  // --- Kod incelemeleri ---
+  StringKey.reviewPickOption: 'Desene uyan kodu seç:',
+  StringKey.reviewPatternLabel: 'Desen',
+  StringKey.reviewCorrectTitle: 'Doğru',
+  StringKey.reviewWrongTitle: 'Bu değil',
+  StringKey.reviewCorrectAnswerLabel: 'Desene uyan kod şuydu',
+  StringKey.reviewExplanationLabel: 'Neden?',
+  StringKey.reviewContinueButton: 'Devam',
+  StringKey.reviewPendingTitle: 'Kod incelemesi bekliyor',
+  StringKey.reviewPendingBody:
+      'Ekipten biri bir pull request bıraktı. Sprint\'e geçmeden önce '
+      'ona bakman gerekiyor.',
+  StringKey.reviewPendingButton: 'İncelemeye git',
+  StringKey.reviewPracticeTitle: 'Desen alıştırması',
+  StringKey.reviewPracticeBody:
+      'Puanı etkilemez. Soruları istediğin kadar çöz, desenleri rahatça '
+      'çalış.',
+  StringKey.reviewPracticeButton: 'Alıştırma yap',
+  StringKey.reviewPracticeNextButton: 'Sıradaki soru',
+  StringKey.reviewPracticeCloseButton: 'Bitir',
+  StringKey.reviewScoreLabel: 'Kod incelemesi',
+  StringKey.reviewAccuracyLabel: 'isabet',
   StringKey.eventDecideLater: 'Kapatabilirsin; karar seni ofiste bekler.',
 
   // --- Ekip ekranı ---
@@ -306,6 +333,7 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.commonNewGameConfirmBody: 'Mevcut oyun silinecek. Bu işlem geri alınamaz; tıpkı production\'daki o DELETE gibi.',
   StringKey.commonSettings: 'Ayarlar',
   StringKey.commonLanguage: 'Dil',
+  StringKey.commonTheme: 'Temayı değiştir',
 
   // --- Görevler ---
   StringKey.objectiveLabel: 'Sıradaki hedef',

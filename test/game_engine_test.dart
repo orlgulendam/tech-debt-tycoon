@@ -425,6 +425,60 @@ void main() {
       expect(state.weeklyRevenue, revenueAfterHire);
     });
 
+    test('her sprint değerleme eğilimine bir nokta ekler', () {
+      var state = GameState.newGame();
+      expect(state.valuationHistory, isEmpty, reason: 'oyun geçmişsiz başlar');
+
+      state = GameEngine.playSprint(
+        state,
+        kRefactorAction,
+        random: noEvents,
+      ).state;
+      expect(state.valuationHistory, hasLength(1));
+      expect(
+        state.valuationHistory.last,
+        state.valuation,
+        reason: 'son nokta o haftanın değerlemesi olmalı',
+      );
+
+      state = GameEngine.playSprint(
+        state,
+        kRefactorAction,
+        random: noEvents,
+      ).state;
+      expect(state.valuationHistory, hasLength(2));
+      expect(state.valuationHistory.last, state.valuation);
+    });
+
+    test('değerleme eğilimi son on haftayla sınırlı', () {
+      // Kayıt dosyası bütün oyunun geçmişini taşımamalı; çizgi de
+      // o kadarını gösteriyor. Sprint oynamak yerine doğrudan ekleyiciyi
+      // çağırıyoruz: uzun oyunda kazanma/kaybetme araya girerdi.
+      var state = GameState.newGame();
+      for (var i = 1; i <= GameState.valuationHistoryLength + 6; i++) {
+        state = state.copyWith(valuation: i * 1000);
+        state = state.copyWith(
+          valuationHistory: GameEngine.pushValuation(state),
+        );
+      }
+
+      expect(
+        state.valuationHistory,
+        hasLength(GameState.valuationHistoryLength),
+        reason: 'liste sınırı aşmamalı',
+      );
+      expect(
+        state.valuationHistory.last,
+        state.valuation,
+        reason: 'en yeni nokta sonda durmalı',
+      );
+      expect(
+        state.valuationHistory.first,
+        7000,
+        reason: 'taşan noktalar baştan düşmeli',
+      );
+    });
+
     test('işe alım aksiyonunda aday verilmezse hata atar', () {
       expect(
         () => GameEngine.playSprint(
@@ -921,8 +975,11 @@ void main() {
       for (var i = 0; i < times && state.isPlaying; i++) {
         state = GameEngine.playSprint(state, action, random: Random(3)).state;
         // Bekleyen kart sonraki sprint'i engelliyor; seriyi ölçmek için
-        // temizliyoruz.
-        state = state.copyWith(clearPendingEvent: true);
+        // temizliyoruz. Olay kartı da kod incelemesi de engelliyor.
+        state = state.copyWith(
+          clearPendingEvent: true,
+          clearPendingReview: true,
+        );
       }
       return state;
     }

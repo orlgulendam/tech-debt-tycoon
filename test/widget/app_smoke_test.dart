@@ -187,6 +187,68 @@ void main() {
       }
     });
 
+    testWidgets('unicorn pisti ekranın genişliğince çiziliyor', (tester) async {
+      // Zemin bir ara hiç çizilmiyordu: Stack içinde konumlandırılmamış
+      // çocuk gevşek kısıt alıyor, sıfır yükseklikte kalıyordu. Hata
+      // sessizdi — test geçiyor, analiz temiz, çubuk yok.
+      useTallPhone(tester);
+      await tester.pumpWidget(app(readyStorage()));
+      await tester.pumpAndSettle();
+
+      final pist = find.byType(UnicornProgress);
+      expect(pist, findsOneWidget);
+
+      final zeminler = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(of: pist, matching: find.byType(DecoratedBox)),
+          )
+          .toList();
+      expect(zeminler, isNotEmpty);
+
+      final boyutlar = tester
+          .renderObjectList<RenderBox>(
+            find.descendant(of: pist, matching: find.byType(DecoratedBox)),
+          )
+          .map((r) => r.size)
+          .where((b) => b.height > 0 && b.width > 100)
+          .toList();
+      expect(
+        boyutlar,
+        isNotEmpty,
+        reason: 'pistin zemini ekranın genişliğince uzanmalı',
+      );
+    });
+
+    testWidgets('yeni oyunda değerleme eğilimi çizilmiyor', (tester) async {
+      // Tek noktalı bir "eğilim" yanıltıcı olurdu.
+      useTallPhone(tester);
+      await tester.pumpWidget(app(readyStorage()));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Sparkline), findsOneWidget);
+      expect(tester.getSize(find.byType(Sparkline)), Size.zero);
+    });
+
+    testWidgets('geçmiş birikince değerleme eğilimi çiziliyor', (tester) async {
+      useTallPhone(tester);
+      await tester.pumpWidget(
+        app(
+          readyStorage(
+            gameState: GameState.newGame().copyWith(
+              valuationHistory: const [50000, 55400, 61200],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSize(find.byType(Sparkline)).width,
+        greaterThan(0),
+        reason: 'yeterli veri gelince çizgi görünmeli',
+      );
+    });
+
     testWidgets('kayıtlı oyun açılışta geri yüklenir', (tester) async {
       useTallPhone(tester);
       await tester.pumpWidget(
@@ -1000,6 +1062,88 @@ void main() {
       expect(find.text('1.000.000\$'), findsOneWidget);
       // CTO notu anahtardan çözülüp gösterilmeli.
       expect(find.text(strings[StringKey.ctoNoteWonClean]), findsOneWidget);
+    });
+  });
+
+  group('tema', () {
+    /// Yürürlükteki palet global bir statik: koyu temaya geçen bir test
+    /// sonrakileri de koyu temada bırakmasın.
+    void keepThemeIsolated() =>
+        addTearDown(() => AppColors.palette = AppPalette.lightOffice);
+
+    /// `MaterialApp`'e o an verilmiş tema.
+    ThemeData currentTheme(WidgetTester tester) =>
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).theme!;
+
+    InMemoryStorageService storageWithTheme(String themePaletteId) =>
+        InMemoryStorageService(
+          gameState: GameState.newGame().copyWith(
+            seenChapterIds: kChapters.map((c) => c.id).toList(),
+          ),
+          onboardingCompleted: true,
+          themePaletteId: themePaletteId,
+        );
+
+    /// Oyunu açıp araya giren panelleri kapatır.
+    Future<void> openGame(
+      WidgetTester tester,
+      InMemoryStorageService storage,
+    ) async {
+      useTallPhone(tester);
+      await tester.pumpWidget(app(storage));
+      await tester.pumpAndSettle();
+      await dismissObjectiveScenes(tester);
+    }
+
+    testWidgets('varsayılan tema açık', (tester) async {
+      keepThemeIsolated();
+      await openGame(tester, readyStorage());
+
+      expect(currentTheme(tester).brightness, Brightness.light);
+      expect(AppColors.palette.id, 'lightOffice');
+    });
+
+    testWidgets('düğme koyu temaya geçiriyor ve seçimi kaydediyor', (
+      tester,
+    ) async {
+      keepThemeIsolated();
+      final storage = readyStorage();
+      await openGame(tester, storage);
+
+      await tester.tap(find.byTooltip(strings[StringKey.commonTheme]));
+      await tester.pumpAndSettle();
+
+      expect(currentTheme(tester).brightness, Brightness.dark);
+      expect(AppColors.palette.id, 'darkIde');
+      expect(storage.themePaletteId, 'darkIde');
+    });
+
+    testWidgets('düğme ikinci dokunuşta açık temaya dönüyor', (tester) async {
+      keepThemeIsolated();
+      final storage = readyStorage();
+      await openGame(tester, storage);
+
+      await tester.tap(find.byTooltip(strings[StringKey.commonTheme]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(strings[StringKey.commonTheme]));
+      await tester.pumpAndSettle();
+
+      expect(currentTheme(tester).brightness, Brightness.light);
+      expect(storage.themePaletteId, 'lightOffice');
+    });
+
+    testWidgets('kayıtlı koyu tema açılışta kuruluyor', (tester) async {
+      keepThemeIsolated();
+      await openGame(tester, storageWithTheme('darkIde'));
+
+      expect(currentTheme(tester).brightness, Brightness.dark);
+    });
+
+    testWidgets('tanınmayan tema kimliği açık temaya düşüyor', (tester) async {
+      keepThemeIsolated();
+      await openGame(tester, storageWithTheme('kaldirilmis-tema'));
+
+      expect(currentTheme(tester).brightness, Brightness.light);
     });
   });
 }

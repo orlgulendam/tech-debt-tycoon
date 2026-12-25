@@ -37,6 +37,10 @@ enum StringKey {
   officeChooseAction,
   officeActionsSectionTitle,
   officeNextWeek,
+  officeValuationLabel,
+  officeValuationRising,
+  officeValuationFalling,
+  officeValuationFlat,
   officeUnicornProgress,
   officeRivalLabel,
   officeRivalAhead,
@@ -113,6 +117,25 @@ enum StringKey {
   eventPendingTitle,
   eventPendingBody,
   eventPendingButton,
+
+  // --- Kod incelemeleri ---
+  reviewPickOption,
+  reviewPatternLabel,
+  reviewCorrectTitle,
+  reviewWrongTitle,
+  reviewCorrectAnswerLabel,
+  reviewExplanationLabel,
+  reviewContinueButton,
+  reviewPendingTitle,
+  reviewPendingBody,
+  reviewPendingButton,
+  reviewPracticeTitle,
+  reviewPracticeBody,
+  reviewPracticeButton,
+  reviewPracticeNextButton,
+  reviewPracticeCloseButton,
+  reviewScoreLabel,
+  reviewAccuracyLabel,
   eventDecideLater,
 
   // --- Ekip ekranı ---
@@ -240,6 +263,7 @@ enum StringKey {
   commonNewGameConfirmBody,
   commonSettings,
   commonLanguage,
+  commonTheme,
 
   // --- Görevler (yönlendirme) ---
   objectiveLabel,

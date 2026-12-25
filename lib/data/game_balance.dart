@@ -160,6 +160,53 @@ abstract final class GameBalance {
   /// Oyuncu önce mekaniği öğrensin diye birinci hafta sakin geçer.
   static const int eventGraceWeeks = 1;
 
+  // --- Kod incelemeleri --------------------------------------------------
+
+  /// Olay kartı çıkmayan bir haftada kod incelemesi sorusu çıkma olasılığı.
+  ///
+  /// Soru ile olay kartı aynı hafta birlikte açılmıyor: iki karar üst üste
+  /// gelince oyuncu ikisini de savrukça geçiyordu. Olay kartı öncelikli,
+  /// soru boş haftaları dolduruyor — pratikte yaklaşık üç haftada bir
+  /// soru geliyor.
+  static const double codeReviewChance = 0.55;
+
+  /// İlk kaç hafta kod incelemesi sorusu çıkmaz?
+  ///
+  /// Oyuncu önce oyunun kendi mekaniğini öğrensin; soru üçüncü haftadan
+  /// sonra gelmeye başlıyor.
+  static const int codeReviewGraceWeeks = 2;
+
+  /// Doğru cevabın teknik borcu düşürdüğü yüzde puanı (zorluğa göre).
+  ///
+  /// Doğru cevap ödülü ölçülü: soruları bilmek oyunu tek başına
+  /// kazandırmamalı, yalnızca borcu yönetmeyi kolaylaştırmalı.
+  static const Map<String, int> reviewDebtReward = {
+    'easy': 3,
+    'medium': 5,
+    'hard': 8,
+  };
+
+  /// Yanlış cevabın teknik borcu artırdığı yüzde puanı (zorluğa göre).
+  ///
+  /// Cezanın ödülden büyük olması bilinçli: yanlış desen seçmek gerçek
+  /// hayatta da düzeltmekten pahalıdır.
+  static const Map<String, int> reviewDebtPenalty = {
+    'easy': 4,
+    'medium': 7,
+    'hard': 10,
+  };
+
+  /// Doğru cevabın ekip moraline etkisi (yüzde puanı).
+  static const int reviewMoraleReward = 4;
+
+  /// Yanlış cevabın ekip moraline etkisi (yüzde puanı).
+  static const int reviewMoralePenalty = 3;
+
+  /// Doğru cevabın değerlemeye etkisi ($, zorluk çarpanıyla).
+  ///
+  /// Sağlam mimari kararı şirketin değerine yansıyor.
+  static const int reviewValuationReward = 2500;
+
   // --- İpuçları ---------------------------------------------------------
 
   /// Oyun başına ücretsiz ipucu hakkı. Sonrasında reklam izlenip danışman

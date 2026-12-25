@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
 import '../theme/theme.dart';
+import 'surface_card.dart';
 import 'typewriter_text.dart';
 
 /// Bir karakterin konuşma balonu.
@@ -17,6 +18,7 @@ class CharacterBubble extends StatelessWidget {
     this.accentColor,
     this.dense = false,
     this.animate = true,
+    this.bubbled = false,
   });
 
   /// Konuşan karakter. `null` ise anlatıcı konuşuyor sayılır.
@@ -34,9 +36,17 @@ class CharacterBubble extends StatelessWidget {
   /// Replik daktilo efektiyle yazılsın mı?
   final bool animate;
 
+  /// `true` ise replik, avatara doğru sivri ucu olan bir kart içinde
+  /// gösterilir.
+  ///
+  /// Ofis ekranında açık: orada replik kartlar arasında duruyor ve
+  /// kartsız bir metin bloğu "bildirim" gibi okunuyordu. Bottom sheet
+  /// içinde kapalı: orada zaten bir kartın içindeyiz, iç içe iki kart
+  /// gereksiz derinlik üretiyor.
+  final bool bubbled;
+
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final accent =
         accentColor ??
         (character == null
@@ -53,35 +63,83 @@ class CharacterBubble extends StatelessWidget {
         ),
         const SizedBox(width: AppDimens.gapMd),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: bubbled ? _balon(context, accent) : _icerik(context, accent),
+        ),
+      ],
+    );
+  }
+
+  /// Repliği sivri uçlu bir kartın içine alır.
+  ///
+  /// Sivri uç kartın arkasına, sol kenarının biraz dışına yerleşiyor;
+  /// kartın gövdesi iç yarısını örtüyor, dışarıda kalan yarım kare
+  /// avatarı işaret ediyor.
+  Widget _balon(BuildContext context, Color accent) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: -5,
+          top: 14,
+          child: Transform.rotate(
+            angle: 0.785398,
+            child: Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        ),
+        SurfaceCard(
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(5),
+            topRight: Radius.circular(AppDimens.radiusCard),
+            bottomLeft: Radius.circular(AppDimens.radiusCard),
+            bottomRight: Radius.circular(AppDimens.radiusCard),
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimens.gapMd,
+            vertical: AppDimens.gapMd,
+          ),
+          child: _icerik(context, accent),
+        ),
+      ],
+    );
+  }
+
+  Widget _icerik(BuildContext context, Color accent) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (character != null)
+          Row(
             children: [
-              if (character != null)
-                Row(
-                  children: [
-                    Text(
-                      character!.name,
-                      style: textTheme.titleSmall?.copyWith(color: accent),
-                    ),
-                    const SizedBox(width: AppDimens.gapSm),
-                    Expanded(
-                      child: Text(
-                        character!.title,
-                        style: textTheme.labelSmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+              Text(
+                character!.name,
+                style: textTheme.titleSmall?.copyWith(color: accent),
+              ),
+              const SizedBox(width: AppDimens.gapSm),
+              Expanded(
+                child: Text(
+                  character!.title,
+                  style: textTheme.labelSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              if (character != null) const SizedBox(height: AppDimens.gapXs),
-              TypewriterText(
-                line,
-                enabled: animate,
-                style: dense ? textTheme.bodySmall : textTheme.bodyMedium,
               ),
             ],
           ),
+        if (character != null) const SizedBox(height: AppDimens.gapXs),
+        TypewriterText(
+          line,
+          enabled: animate,
+          style: dense ? textTheme.bodySmall : textTheme.bodyMedium,
         ),
       ],
     );

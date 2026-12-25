@@ -1,4 +1,5 @@
 import 'candidate.dart';
+import 'code_review_card.dart';
 import 'employee.dart';
 import 'event_card.dart';
 import 'event_choice.dart';
@@ -26,6 +27,7 @@ class SprintResult {
     this.promoted = const [],
     this.hiredEmployee,
     this.triggeredEvent,
+    this.triggeredReview,
   });
 
   /// Sprint başlamadan önceki durum (önce/sonra karşılaştırması için).
@@ -82,6 +84,12 @@ class SprintResult {
   /// [GameState.pendingEventId] de bu kartı işaret eder.
   final EventCard? triggeredEvent;
 
+  /// Hafta sonunda çıkan ve cevap bekleyen kod incelemesi sorusu.
+  ///
+  /// Olay kartıyla aynı hafta ikisi birden çıkmaz: olay kartı öncelikli,
+  /// soru yalnızca olay çıkmayan haftalarda gelir.
+  final CodeReviewCard? triggeredReview;
+
   /// Bu sprint'te duruma uygulanan bütün etkilerin toplamı.
   ///
   /// Nakit tarafı [revenueCollected] ile ayrı geldiği için burada
@@ -131,4 +139,43 @@ class EventResolution {
   String toString() =>
       'EventResolution(${card.id} → ${choice.id}, '
       'kriz çözüldü: $resolvedCrisis)';
+}
+
+/// Bir kod incelemesi sorusunun cevaplanma sonucu.
+class ReviewResolution {
+  const ReviewResolution({
+    required this.previousState,
+    required this.state,
+    required this.card,
+    required this.chosen,
+    required this.effect,
+  });
+
+  /// Cevap verilmeden önceki durum.
+  final GameState previousState;
+
+  /// Cevap uygulandıktan sonraki durum.
+  final GameState state;
+
+  /// Cevaplanan soru.
+  final CodeReviewCard card;
+
+  /// Oyuncunun seçtiği kod seçeneği.
+  final CodeOption chosen;
+
+  /// Cevabın kaynaklara etkisi.
+  final GameEffect effect;
+
+  /// Doğru seçenek seçildi mi?
+  bool get isCorrect => chosen.isCorrect;
+
+  /// Desene uyan seçenek (yanlış cevapta "doğrusu buydu" diye gösterilir).
+  CodeOption get correctOption => card.correctOption;
+
+  /// Oyun bu cevapla bitti mi?
+  bool get isGameOver => !state.isPlaying;
+
+  @override
+  String toString() =>
+      'ReviewResolution(${card.id} → ${chosen.id}, doğru: $isCorrect)';
 }

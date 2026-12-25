@@ -23,7 +23,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _page = 0;
 
   /// Tanıtım adımları: (başlık, gövde, ikon, renk).
-  static const List<_Step> _steps = [
+  ///
+  /// Sabit değil getter: renkler yürürlükteki temadan okunuyor, sabit bir
+  /// listede dondurulsalardı tema değişince eski renklerde kalırlardı.
+  static List<_Step> get _steps => [
     _Step(
       titleKey: StringKey.onboardingStep1Title,
       bodyKey: StringKey.onboardingStep1Body,

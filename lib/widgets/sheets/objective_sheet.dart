@@ -65,7 +65,7 @@ class _ObjectiveSheetState extends ConsumerState<ObjectiveSheet> {
       children: [
         Row(
           children: [
-            const Icon(
+            Icon(
               Icons.flag_outlined,
               size: AppDimens.iconSm,
               color: AppColors.good,

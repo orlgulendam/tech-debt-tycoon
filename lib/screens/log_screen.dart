@@ -41,7 +41,7 @@ class LogScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(AppDimens.cardPadding),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.inbox_outlined,
                     color: AppColors.textMuted,
                     size: AppDimens.iconMd,
@@ -129,7 +129,7 @@ class _CareerSummary extends ConsumerWidget {
               const Divider(height: AppDimens.gapLg),
               Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.shield_outlined,
                     size: AppDimens.iconSm,
                     color: AppColors.textMuted,

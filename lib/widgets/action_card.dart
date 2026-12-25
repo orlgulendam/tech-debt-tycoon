@@ -113,7 +113,7 @@ class ActionCard extends StatelessWidget {
                   const SizedBox(height: AppDimens.gapSm),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.history_toggle_off,
                         size: 13,
                         color: AppColors.warning,
@@ -134,7 +134,7 @@ class ActionCard extends StatelessWidget {
                   const SizedBox(height: AppDimens.gapSm),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.lock_outline,
                         size: 13,
                         color: AppColors.danger,

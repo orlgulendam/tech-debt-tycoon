@@ -65,13 +65,16 @@ class TechDebtTycoonApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
+    final palette = AppPalette.fromId(ref.watch(themePaletteIdProvider));
 
     return MaterialApp(
       title: strings[StringKey.appTitle],
       debugShowCheckedModeBanner: false,
-      // Tek tema: "Aydınlık Ofis" (bkz. `lib/theme/app_theme.dart`).
-      theme: AppTheme.light(),
-      themeMode: ThemeMode.light,
+      // İki tema var, seçim oyuncunun (bkz. `lib/theme/app_palette.dart`).
+      // Yalnızca `theme` veriliyor, `darkTheme` değil: hangi paletin
+      // kurulacağına sistem değil oyuncu karar versin diye. Seçim
+      // değişince bu widget yeniden kuruluyor, tema da onunla beraber.
+      theme: AppTheme.forPalette(palette),
       home: const _AppEntry(),
     );
   }

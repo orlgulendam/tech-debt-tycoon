@@ -113,6 +113,28 @@ class CtoProfileController extends Notifier<CtoProfile> {
   }
 }
 
+/// Seçili temanın kimliği.
+///
+/// Palet değil kimlik tutuluyor: bu katman saf Dart olduğu için Flutter
+/// renklerini tanımıyor. Kimliği palete `main()` çeviriyor.
+final themePaletteIdProvider =
+    NotifierProvider<ThemePaletteController, String>(
+      ThemePaletteController.new,
+    );
+
+/// Tema seçimini tutan ve kaydeden controller.
+class ThemePaletteController extends Notifier<String> {
+  @override
+  String build() => ref.read(storageServiceProvider).themePaletteId;
+
+  /// Temayı değiştirir ve kaydeder.
+  Future<void> select(String id) async {
+    if (id == state) return;
+    state = id;
+    await ref.read(storageServiceProvider).setThemePaletteId(id);
+  }
+}
+
 /// Onboarding daha önce tamamlandı mı?
 final onboardingProvider = NotifierProvider<OnboardingController, bool>(
   OnboardingController.new,

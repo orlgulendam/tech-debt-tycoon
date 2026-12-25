@@ -276,6 +276,75 @@ void main() {
     });
   });
 
+  group('GameState eşitliği', () {
+    test('kod incelemesi alanları eşitliğe katılıyor', () {
+      // Bu alanlar `hashCode` içinde vardı ama `==` içinde yoktu.
+      // Ayrışma hem Set/Map davranışını bozuyordu hem de yalnızca
+      // bekleyen soru değiştiğinde ekran yeniden çizilmiyordu.
+      final temel = GameState.newGame();
+
+      final sorulu = temel.copyWith(pendingReviewId: 'review_singleton');
+      expect(sorulu, isNot(temel));
+      expect(sorulu.hashCode, isNot(temel.hashCode));
+
+      final gorulmus = temel.copyWith(seenReviewIds: const ['review_a']);
+      expect(gorulmus, isNot(temel));
+
+      final planli = temel.copyWith(scheduledReviews: const {'review_a': 9});
+      expect(planli, isNot(temel));
+
+      final dogru = temel.copyWith(correctReviews: 3);
+      expect(dogru, isNot(temel));
+    });
+
+    test('değerleme geçmişi eşitliğe katılıyor', () {
+      final temel = GameState.newGame();
+      final gecmisli = temel.copyWith(valuationHistory: const [1, 2, 3]);
+
+      expect(gecmisli, isNot(temel));
+      expect(gecmisli.hashCode, isNot(temel.hashCode));
+      expect(
+        gecmisli,
+        temel.copyWith(valuationHistory: const [1, 2, 3]),
+        reason: 'aynı geçmiş aynı durum demek',
+      );
+    });
+
+    test('eşit durumların hashCode\'u da eşit', () {
+      // `==` ile `hashCode` ayrışırsa Set ve Map sessizce bozulur.
+      final a = GameState.newGame().copyWith(
+        pendingReviewId: 'r1',
+        seenReviewIds: const ['r0'],
+        scheduledReviews: const {'r2': 12},
+        valuationHistory: const [50000, 55400],
+        correctReviews: 2,
+        wrongReviews: 1,
+      );
+      final b = a.copyWith();
+
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+      expect({a, b}, hasLength(1));
+    });
+
+    test('değerleme geçmişi JSON turunu atlatıyor', () {
+      final state = GameState.newGame().copyWith(
+        valuationHistory: const [50000, 55400, 61200],
+      );
+
+      final tur = GameState.fromJson(state.toJson());
+
+      expect(tur.valuationHistory, const [50000, 55400, 61200]);
+      expect(tur, state);
+    });
+
+    test('eski kayıtta geçmiş yokken boş listeye düşüyor', () {
+      final json = GameState.newGame().toJson()..remove('valuationHistory');
+
+      expect(GameState.fromJson(json).valuationHistory, isEmpty);
+    });
+  });
+
   group('GameRecord', () {
     test('fromGameState bitmiş oyundan kayıt üretir', () {
       final state = GameState.newGame().copyWith(

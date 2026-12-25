@@ -42,7 +42,7 @@ class TeamScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(AppDimens.cardPadding),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.person_off_outlined,
                     color: AppColors.textMuted,
                     size: AppDimens.iconMd,
@@ -59,8 +59,11 @@ class TeamScreen extends ConsumerWidget {
             ),
           )
         else
-          for (final employee in state.team) ...[
-            EmployeeCard(employee: employee),
+          for (final (index, employee) in state.team.indexed) ...[
+            PopIn(
+              delayIndex: index,
+              child: EmployeeCard(employee: employee),
+            ),
             const SizedBox(height: AppDimens.gapMd),
           ],
 

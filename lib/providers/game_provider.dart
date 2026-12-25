@@ -90,6 +90,42 @@ class GameController extends Notifier<GameState> {
     return eventCardByIdIn(ref.read(contentProvider).events, id);
   }
 
+  /// Cevap bekleyen kod incelemesi sorusu (varsa).
+  ///
+  /// Olay kartı gibi, kimliği durumda tutulduğu için uygulama kapatılıp
+  /// açılsa bile aynı soru geri gelir.
+  CodeReviewCard? get pendingReview {
+    final id = state.pendingReviewId;
+    if (id == null) return null;
+    for (final card in ref.read(contentProvider).codeReviews) {
+      if (card.id == id) return card;
+    }
+    return null;
+  }
+
+  /// Bekleyen kod incelemesini verilen seçenekle cevaplar.
+  ///
+  /// Bekleyen soru yoksa ya da seçenek o soruya ait değilse hiçbir şey
+  /// yapmaz ve `null` döner.
+  ReviewResolution? answerCodeReview(CodeOption option) {
+    final card = pendingReview;
+    if (card == null) return null;
+    // Nesne kimliğine bakıyoruz: seçenek kimlikleri kartlar arasında
+    // ortak olduğu için yalnızca kimliğe bakmak başka kartın seçeneğini
+    // geçirirdi (bkz. `GameEngine.resolveCodeReview`).
+    if (!identical(card.optionById(option.id), option)) return null;
+
+    final resolution = GameEngine.resolveCodeReview(state, card, option);
+
+    _lastSprint = null;
+    _lastEventResolution = null;
+    _commit(resolution.state);
+
+    if (resolution.isGameOver) _archive(resolution.state);
+
+    return resolution;
+  }
+
   /// Bir sprint oynar.
   ///
   /// [action] işe alım aksiyonuysa [hire] zorunludur. Bütçe yetmiyorsa ya da
@@ -102,6 +138,7 @@ class GameController extends Notifier<GameState> {
     GameEffect offerBonus = GameEffect.none,
   }) {
     if (!state.isPlaying || state.hasPendingEvent) return null;
+    if (state.hasPendingReview) return null;
     if (action.requiresHireSelection && hire == null) return null;
     if (!GameEngine.canAfford(state, action, hire: hire)) return null;
 

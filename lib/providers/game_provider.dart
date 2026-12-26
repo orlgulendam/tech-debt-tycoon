@@ -6,6 +6,7 @@ import '../data/game_balance.dart';
 import '../models/models.dart';
 import '../services/ad_service.dart';
 import '../services/candidate_service.dart';
+import '../data/story_beats.dart';
 import '../services/game_engine.dart';
 import 'app_providers.dart';
 
@@ -54,7 +55,13 @@ class GameController extends Notifier<GameState> {
   /// UI "bu hafta ne oldu" özetini bundan çizer. Yeni oyunda ya da henüz
   /// sprint oynanmadığında `null`.
   SprintResult? get lastSprint => _lastSprint;
+
+  /// Bu hafta oynanan son aksiyon; hafta kapanınca temizleniyor.
+  ActionOutcome? get lastAction => _lastAction;
   SprintResult? _lastSprint;
+
+  /// Bu hafta oynanan son aksiyon; hafta kapanınca temizleniyor.
+  ActionOutcome? _lastAction;
 
   /// Son çözülen olayın sonucu.
   EventResolution? get lastEventResolution => _lastEventResolution;
@@ -90,38 +97,179 @@ class GameController extends Notifier<GameState> {
     return eventCardByIdIn(ref.read(contentProvider).events, id);
   }
 
-  /// Bir sprint oynar.
+  /// Cevap bekleyen kod incelemesi sorusu (varsa).
   ///
-  /// [action] işe alım aksiyonuysa [hire] zorunludur. Bütçe yetmiyorsa ya da
-  /// karar bekleyen bir olay varsa hiçbir şey yapmaz ve `null` döner; UI
-  /// bu durumları zaten butonu kilitleyerek engelliyor, ama durum
-  /// yarışlarına karşı sessiz ve güvenli davranıyoruz.
-  SprintResult? playSprint(
+  /// Olay kartı gibi, kimliği durumda tutulduğu için uygulama kapatılıp
+  /// açılsa bile aynı soru geri gelir.
+  CodeReviewCard? get pendingReview {
+    final id = state.pendingReviewId;
+    if (id == null) return null;
+    for (final card in ref.read(contentProvider).codeReviews) {
+      if (card.id == id) return card;
+    }
+    return null;
+  }
+
+  /// Bekleyen kod incelemesini verilen seçenekle cevaplar.
+  ///
+  /// Bekleyen soru yoksa ya da seçenek o soruya ait değilse hiçbir şey
+  /// yapmaz ve `null` döner.
+  ReviewResolution? answerCodeReview(CodeOption option) {
+    final card = pendingReview;
+    if (card == null) return null;
+    // Nesne kimliğine bakıyoruz: seçenek kimlikleri kartlar arasında
+    // ortak olduğu için yalnızca kimliğe bakmak başka kartın seçeneğini
+    // geçirirdi (bkz. `GameEngine.resolveCodeReview`).
+    if (!identical(card.optionById(option.id), option)) return null;
+
+    final resolution = GameEngine.resolveCodeReview(state, card, option);
+
+    _lastSprint = null;
+    _lastEventResolution = null;
+    _commit(resolution.state);
+
+    if (resolution.isGameOver) _archive(resolution.state);
+
+    return resolution;
+  }
+
+  /// Bir aksiyon oynar — haftayı ilerletmez.
+  ///
+  /// [action] işe alım aksiyonuysa [hire] zorunludur. Bütçe ya da eylem
+  /// puanı yetmiyorsa, karar bekleyen bir olay varsa hiçbir şey yapmaz ve
+  /// `null` döner; UI bu durumları zaten kartı kilitleyerek engelliyor,
+  /// ama durum yarışlarına karşı sessiz ve güvenli davranıyoruz.
+  ActionOutcome? takeAction(
     GameAction action, {
     Employee? hire,
     GameEffect offerBonus = GameEffect.none,
   }) {
     if (!state.isPlaying || state.hasPendingEvent) return null;
+    if (state.hasPendingReview || state.hasPendingBeat) return null;
     if (action.requiresHireSelection && hire == null) return null;
     if (!GameEngine.canAfford(state, action, hire: hire)) return null;
+    if (state.actionPoints < action.cost) return null;
 
-    final result = GameEngine.playSprint(
+    final outcome = GameEngine.takeAction(
       state,
       action,
       hire: hire,
       extraEffect: offerBonus,
+    );
+
+    _lastAction = outcome;
+    _lastEventResolution = null;
+    _commit(outcome.state);
+
+    // Aksiyonun kendisi oyunu bitirdiyse (iflas ya da zafer) hafta hiç
+    // kapanmıyor; karne burada yazılıyor.
+    if (!outcome.state.isPlaying) {
+      _lastSprint = SprintResult.fromAction(outcome);
+      _archive(outcome.state);
+    }
+
+    return outcome;
+  }
+
+  /// Haftayı kapatır: gelir, maaş, rakip, olay kartı ve yeni hafta.
+  ///
+  /// Eylem puanı harcanmamış olsa bile çağrılabilir — beklemek de bir
+  /// hamle. Karar bekleyen bir kart varsa `null` döner.
+  SprintResult? endWeek() {
+    if (!state.isPlaying || state.hasPendingEvent) return null;
+    if (state.hasPendingReview || state.hasPendingBeat) return null;
+
+    final result = GameEngine.endWeek(
+      state,
       random: ref.read(randomProvider),
+      opening: _lastAction,
     );
 
     _lastSprint = result;
+    _lastAction = null;
     _lastEventResolution = null;
     _commit(result.state);
 
-    // Oyun bu sprint'te bittiyse geçmişe yaz.
+    // Oyun bu hafta bittiyse geçmişe yaz.
     if (result.isGameOver) _archive(result.state);
 
     return result;
   }
+
+  /// Açık projenin tanımı; yoksa `null`.
+  Project? get activeProject => GameEngine.activeProjectOf(state);
+
+  /// Açık projeye bir hafta emek yatırır.
+  ///
+  /// Proje yoksa ya da puan yetmiyorsa `null` döner.
+  ProjectProgress? workOnProject({int points = 1}) {
+    if (!state.isPlaying || state.hasPendingEvent) return null;
+    if (state.hasPendingReview || state.hasPendingBeat) return null;
+    if (!state.hasActiveProject) return null;
+    if (state.actionPoints < points) return null;
+
+    final progress = GameEngine.workOnProject(state, points: points);
+    _lastEventResolution = null;
+    _commit(progress.state);
+
+    // Projenin ödülü oyunu bitirmiş olabilir (değerleme sıçraması).
+    if (!progress.state.isPlaying) _archive(progress.state);
+
+    return progress;
+  }
+
+  /// Teklif edilen projeyi kabul eder.
+  bool startProject(Project project) {
+    if (!state.isPlaying || state.hasActiveProject) return false;
+    _commit(GameEngine.startProject(state, project));
+    return true;
+  }
+
+  /// Teklif edilen projeyi geri çevirir; bir daha sorulmuyor.
+  void declineProject(Project project) {
+    if (!state.isPlaying) return;
+    _commit(GameEngine.declineProject(state, project));
+  }
+
+  /// Açık projeyi yarıda bırakır: emek yanar, moral düşer.
+  bool abandonProject() {
+    if (!state.isPlaying || !state.hasActiveProject) return false;
+    final next = GameEngine.abandonProject(state);
+    _commit(next);
+    if (!next.isPlaying) _archive(next);
+    return true;
+  }
+
+  /// Karar bekleyen hikâye anı; yoksa `null`.
+  StoryBeat? get pendingBeat {
+    final id = state.pendingBeatId;
+    return id == null ? null : storyBeatById(id);
+  }
+
+  /// Bekleyen hikâye anını kapatır.
+  ///
+  /// Seçenekli sahnelerde [choice] zorunlu; anlatı sahnelerinde
+  /// verilmiyor. Bekleyen sahne yoksa ya da seçenek o sahneye ait
+  /// değilse `null` döner.
+  StoryResolution? resolveStoryBeat({StoryChoice? choice}) {
+    final beat = pendingBeat;
+    if (beat == null) return null;
+    if (choice != null && beat.choiceById(choice.id) == null) return null;
+    if (choice == null && beat.choices.isNotEmpty) return null;
+
+    final resolution = GameEngine.resolveStoryBeat(state, beat, choice: choice);
+    _lastStory = resolution;
+    _commit(resolution.state);
+
+    if (resolution.isGameOver) _archive(resolution.state);
+
+    return resolution;
+  }
+
+  /// En son kapanan hikâye anı.
+  StoryResolution? get lastStory => _lastStory;
+
+  StoryResolution? _lastStory;
 
   /// Karar bekleyen olay kartını verilen seçenekle kapatır.
   ///
@@ -212,7 +360,7 @@ class GameController extends Notifier<GameState> {
     }
 
     state = state.copyWith(candidates: remaining);
-    playSprint(
+    takeAction(
       kHireAction,
       hire: result.hired,
       offerBonus: _offerBonus(candidate, result),

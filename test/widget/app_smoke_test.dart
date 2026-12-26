@@ -79,8 +79,21 @@ void main() {
   /// Açık hedef sahnelerini kapatır.
   ///
   /// Bir sprint birden fazla hedef bitirebildiği için üst üste birkaç
+  /// Çıkan proje teklifini geri çevirir.
+  ///
+  /// Projeyi kendi testleri sınıyor; buradaki testler haftanın akışına
+  /// bakıyor ve teklif panelinin arkasında kalan ekranı göremiyorlar.
+  Future<void> reddetProjeTeklifi(WidgetTester tester) async {
+    if (find.byType(ProjectOfferSheet).evaluate().isEmpty) return;
+    await tester.tap(find.text(strings[StringKey.projectOfferDecline]));
+    await tester.pumpAndSettle();
+  }
+
   /// panel açılabiliyor; hepsini kapatana kadar devam eder.
   Future<void> dismissObjectiveScenes(WidgetTester tester) async {
+    // Proje teklifi de hedef sahneleriyle aynı yerde, özet panelinden
+    // hemen sonra açılıyor; projeyi kendi testleri sınıyor.
+    await reddetProjeTeklifi(tester);
     var guard = 0;
     while (find.byType(ObjectiveSheet).evaluate().isNotEmpty && guard++ < 6) {
       await tester.tap(
@@ -88,6 +101,37 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
+  }
+
+  /// Yalnızca haftayı kapatır (aksiyon oynamadan).
+  ///
+  /// Düğme ekranda yoksa hiçbir şey yapmıyor. Bu bir kaçamak değil,
+  /// oyunun kuralı: aksiyonun kendisi oyunu bitirdiyse (iflas ya da
+  /// zafer) ya da ekranda karar bekleyen bir kart varsa hafta zaten
+  /// kapanamaz. O durumları test eden testler sonucu kendi doğruluyor.
+  Future<void> bitirHafta(WidgetTester tester) async {
+    final bitir = find.textContaining('Haftayı');
+    if (bitir.evaluate().isEmpty) return;
+    await tester.ensureVisible(bitir.first);
+    await tester.pumpAndSettle();
+    await tester.tap(bitir.first);
+    await tester.pumpAndSettle();
+  }
+
+  /// Bir aksiyon oynar ve haftayı kapatır.
+  ///
+  /// Aksiyon artık haftayı bitirmiyor: bir eylem puanı harcıyor, hafta
+  /// ayrı bir hamleyle kapanıyor. Eski testler "dokun = hafta geçti"
+  /// varsayıyordu; o varsayım artık yanlış, ama test ettikleri davranış
+  /// (gelir, özet, olay kartı) hâlâ geçerli — bu yüzden çağrı yerleri
+  /// bu yardımcıya taşındı.
+  Future<void> haftaOyna(WidgetTester tester, String aksiyonAdi) async {
+    await tester.tap(find.text(aksiyonAdi));
+    await tester.pumpAndSettle();
+    // Aksiyonun kendisi bir hedef bitirmiş olabilir; sahnesi açıkken
+    // "Haftayı bitir" dokunuşunu modal perde yutuyor.
+    await dismissObjectiveScenes(tester);
+    await bitirHafta(tester);
   }
 
   /// Onboarding'i tamamlanmış sayan depolama (oyuna doğrudan girsin).
@@ -187,6 +231,68 @@ void main() {
       }
     });
 
+    testWidgets('unicorn pisti ekranın genişliğince çiziliyor', (tester) async {
+      // Zemin bir ara hiç çizilmiyordu: Stack içinde konumlandırılmamış
+      // çocuk gevşek kısıt alıyor, sıfır yükseklikte kalıyordu. Hata
+      // sessizdi — test geçiyor, analiz temiz, çubuk yok.
+      useTallPhone(tester);
+      await tester.pumpWidget(app(readyStorage()));
+      await tester.pumpAndSettle();
+
+      final pist = find.byType(UnicornProgress);
+      expect(pist, findsOneWidget);
+
+      final zeminler = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(of: pist, matching: find.byType(DecoratedBox)),
+          )
+          .toList();
+      expect(zeminler, isNotEmpty);
+
+      final boyutlar = tester
+          .renderObjectList<RenderBox>(
+            find.descendant(of: pist, matching: find.byType(DecoratedBox)),
+          )
+          .map((r) => r.size)
+          .where((b) => b.height > 0 && b.width > 100)
+          .toList();
+      expect(
+        boyutlar,
+        isNotEmpty,
+        reason: 'pistin zemini ekranın genişliğince uzanmalı',
+      );
+    });
+
+    testWidgets('yeni oyunda değerleme eğilimi çizilmiyor', (tester) async {
+      // Tek noktalı bir "eğilim" yanıltıcı olurdu.
+      useTallPhone(tester);
+      await tester.pumpWidget(app(readyStorage()));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Sparkline), findsOneWidget);
+      expect(tester.getSize(find.byType(Sparkline)), Size.zero);
+    });
+
+    testWidgets('geçmiş birikince değerleme eğilimi çiziliyor', (tester) async {
+      useTallPhone(tester);
+      await tester.pumpWidget(
+        app(
+          readyStorage(
+            gameState: GameState.newGame().copyWith(
+              valuationHistory: const [50000, 55400, 61200],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSize(find.byType(Sparkline)).width,
+        greaterThan(0),
+        reason: 'yeterli veri gelince çizgi görünmeli',
+      );
+    });
+
     testWidgets('kayıtlı oyun açılışta geri yüklenir', (tester) async {
       useTallPhone(tester);
       await tester.pumpWidget(
@@ -208,11 +314,13 @@ void main() {
       final storage = readyStorage();
       await tester.pumpWidget(app(storage));
 
-      await tester.tap(find.text(kRefactorAction.name));
-      await tester.pumpAndSettle();
+      await haftaOyna(tester, kRefactorAction.name);
 
       expect(find.text('Hafta 2'), findsOneWidget);
-      expect(storage.saveCount, 1);
+      // İki kayıt: biri aksiyonun kendisi, biri haftanın kapanışı.
+      // Aksiyon da kaydediliyor çünkü oyuncu hafta ortasında uygulamayı
+      // kapatırsa harcadığı puanı geri almamalı.
+      expect(storage.saveCount, 2);
       expect(storage.loadGameState()!.week, 2);
     });
 
@@ -223,8 +331,7 @@ void main() {
       await tester.pumpWidget(app(readyStorage()));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(kRefactorAction.name));
-      await tester.pumpAndSettle();
+      await haftaOyna(tester, kRefactorAction.name);
 
       // Kapanan hafta 1'di; özet onu söylemeli.
       expect(find.text('Hafta 1 kapandı'), findsOneWidget);
@@ -262,8 +369,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(kShipFeatureAction.name));
-      await tester.pumpAndSettle();
+      await haftaOyna(tester, kShipFeatureAction.name);
 
       expect(find.textContaining('kapandı'), findsNothing);
       expect(find.text(strings[StringKey.gameOverWonTitle]), findsOneWidget);
@@ -529,8 +635,7 @@ void main() {
       await tester.pumpWidget(app(storage, random: _AlwaysEvents()));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(kRefactorAction.name));
-      await tester.pumpAndSettle();
+      await haftaOyna(tester, kRefactorAction.name);
 
       // Önce hafta özeti. Olay çıktığında butonu "Devam" yazıyor.
       expect(find.textContaining('kapandı'), findsOneWidget);
@@ -759,8 +864,8 @@ void main() {
       // İşe alım artık teklifle yapılıyor.
       await tester.tap(find.text(strings[StringKey.offerAccept]));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(strings[StringKey.sprintResultContinue]));
-      await tester.pumpAndSettle();
+      // Hafta kapanış özeti yok: işe alım artık haftayı bitirmiyor,
+      // yalnızca bir eylem puanı harcıyor. Hedef sahnesi doğrudan geliyor.
 
       // Hedef tamamlanınca sahnesi oynuyor: terminal dökümü + karakterin
       // tepkisi + sıradaki hedefin brifingi.
@@ -874,8 +979,7 @@ void main() {
       await tester.pumpWidget(app(storage));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(kShipFeatureAction.name));
-      await tester.pumpAndSettle();
+      await haftaOyna(tester, kShipFeatureAction.name);
       // Önce hafta özeti kapanır.
       await tester.tap(find.text(strings[StringKey.sprintResultContinue]));
       await tester.pumpAndSettle();
@@ -1000,6 +1104,88 @@ void main() {
       expect(find.text('1.000.000\$'), findsOneWidget);
       // CTO notu anahtardan çözülüp gösterilmeli.
       expect(find.text(strings[StringKey.ctoNoteWonClean]), findsOneWidget);
+    });
+  });
+
+  group('tema', () {
+    /// Yürürlükteki palet global bir statik: koyu temaya geçen bir test
+    /// sonrakileri de koyu temada bırakmasın.
+    void keepThemeIsolated() =>
+        addTearDown(() => AppColors.palette = AppPalette.lightOffice);
+
+    /// `MaterialApp`'e o an verilmiş tema.
+    ThemeData currentTheme(WidgetTester tester) =>
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).theme!;
+
+    InMemoryStorageService storageWithTheme(String themePaletteId) =>
+        InMemoryStorageService(
+          gameState: GameState.newGame().copyWith(
+            seenChapterIds: kChapters.map((c) => c.id).toList(),
+          ),
+          onboardingCompleted: true,
+          themePaletteId: themePaletteId,
+        );
+
+    /// Oyunu açıp araya giren panelleri kapatır.
+    Future<void> openGame(
+      WidgetTester tester,
+      InMemoryStorageService storage,
+    ) async {
+      useTallPhone(tester);
+      await tester.pumpWidget(app(storage));
+      await tester.pumpAndSettle();
+      await dismissObjectiveScenes(tester);
+    }
+
+    testWidgets('varsayılan tema açık', (tester) async {
+      keepThemeIsolated();
+      await openGame(tester, readyStorage());
+
+      expect(currentTheme(tester).brightness, Brightness.light);
+      expect(AppColors.palette.id, 'lightOffice');
+    });
+
+    testWidgets('düğme koyu temaya geçiriyor ve seçimi kaydediyor', (
+      tester,
+    ) async {
+      keepThemeIsolated();
+      final storage = readyStorage();
+      await openGame(tester, storage);
+
+      await tester.tap(find.byTooltip(strings[StringKey.commonTheme]));
+      await tester.pumpAndSettle();
+
+      expect(currentTheme(tester).brightness, Brightness.dark);
+      expect(AppColors.palette.id, 'darkIde');
+      expect(storage.themePaletteId, 'darkIde');
+    });
+
+    testWidgets('düğme ikinci dokunuşta açık temaya dönüyor', (tester) async {
+      keepThemeIsolated();
+      final storage = readyStorage();
+      await openGame(tester, storage);
+
+      await tester.tap(find.byTooltip(strings[StringKey.commonTheme]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(strings[StringKey.commonTheme]));
+      await tester.pumpAndSettle();
+
+      expect(currentTheme(tester).brightness, Brightness.light);
+      expect(storage.themePaletteId, 'lightOffice');
+    });
+
+    testWidgets('kayıtlı koyu tema açılışta kuruluyor', (tester) async {
+      keepThemeIsolated();
+      await openGame(tester, storageWithTheme('darkIde'));
+
+      expect(currentTheme(tester).brightness, Brightness.dark);
+    });
+
+    testWidgets('tanınmayan tema kimliği açık temaya düşüyor', (tester) async {
+      keepThemeIsolated();
+      await openGame(tester, storageWithTheme('kaldirilmis-tema'));
+
+      expect(currentTheme(tester).brightness, Brightness.light);
     });
   });
 }

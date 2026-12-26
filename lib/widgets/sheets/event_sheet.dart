@@ -120,7 +120,7 @@ class _EventSheetState extends ConsumerState<EventSheet> {
         const SizedBox(height: AppDimens.gapMd),
         Row(
           children: [
-            const Icon(
+            Icon(
               Icons.shield_outlined,
               size: AppDimens.iconSm,
               color: AppColors.good,

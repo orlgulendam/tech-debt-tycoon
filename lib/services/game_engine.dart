@@ -3,8 +3,12 @@ import 'dart:math';
 import '../data/action_echoes.dart';
 import '../data/actions.dart';
 import '../data/chapters.dart';
+import '../data/code_reviews.dart';
 import '../data/events.dart';
 import '../data/objectives.dart';
+import '../data/projects.dart';
+import '../data/story_beats.dart';
+import '../data/world_moves.dart';
 import '../data/game_balance.dart';
 import 'candidate_service.dart';
 import '../models/models.dart';
@@ -20,6 +24,21 @@ import '../models/models.dart';
 /// 2. Hafta sonunda olay kartı çıkabilir → [SprintResult.triggeredEvent]
 /// 3. Oyuncu olayı karara bağlar → [resolveEvent]
 abstract final class GameEngine {
+  /// Değerleme geçmişine bu haftanın değerini ekler.
+  ///
+  /// Liste [GameState.valuationHistoryLength] hafta ile sınırlı: kayıt
+  /// dosyası bütün oyunun geçmişini taşımak zorunda değil ve eğilim
+  /// çizgisi de o kadarını gösteriyor. Taşanlar baştan düşüyor.
+  static List<int> pushValuation(GameState state) {
+    final liste = [...state.valuationHistory, state.valuation];
+    if (liste.length <= GameState.valuationHistoryLength) {
+      return List.unmodifiable(liste);
+    }
+    return List.unmodifiable(
+      liste.sublist(liste.length - GameState.valuationHistoryLength),
+    );
+  }
+
   /// Bir efekti duruma uygular ve yüzdeleri 0-100 aralığına sıkıştırır.
   ///
   /// Bütçe bilinçli olarak sıkıştırılmaz: negatife düşmesi iflas demektir ve
@@ -254,26 +273,51 @@ abstract final class GameEngine {
     GameEffect extraEffect = GameEffect.none,
     Random? random,
   }) {
-    if (!state.isPlaying) {
-      throw StateError('Oyun bitmiş durumda sprint oynatılamaz.');
-    }
-    if (state.hasPendingEvent) {
-      throw StateError(
-        'Karar bekleyen bir olay kartı var: ${state.pendingEventId}. '
-        'Önce resolveEvent çağrılmalı.',
-      );
-    }
+    final rng = random ?? Random();
+    final taken = takeAction(
+      state,
+      action,
+      hire: hire,
+      extraEffect: extraEffect,
+    );
+    // Aksiyonun kendisi oyunu bitirdiyse hafta kapanmıyor: iflas eden
+    // şirket maaş ödemiyor, rakip de artık önemli değil.
+    if (!taken.state.isPlaying) return SprintResult.fromAction(taken);
+    return endWeek(taken.state, random: rng, opening: taken);
+  }
+
+  /// Bir aksiyonu oynar — haftayı **ilerletmez**.
+  ///
+  /// Eskiden aksiyon ile hafta aynı şeydi: bir butona basmak bir haftayı
+  /// bitiriyordu. Oyuncunun önünde seçim yoktu, sıra vardı; yirmi hafta
+  /// bir dakikada geçiyordu. Artık haftanın bir eylem puanı bütçesi var
+  /// ([GameState.weeklyActionPoints]) ve hafta ancak [endWeek] ile
+  /// kapanıyor. Karar şu: puanı neye harcıyorsun?
+  ///
+  /// Puan yetmezse [StateError] atar — çağıran taraf
+  /// [GameState.actionPoints] ile önceden bakabilir.
+  static ActionOutcome takeAction(
+    GameState state,
+    GameAction action, {
+    Employee? hire,
+    GameEffect extraEffect = GameEffect.none,
+  }) {
+    _requirePlayable(state);
     if (action.kind == GameActionKind.hire && hire == null) {
       throw ArgumentError('İşe alım aksiyonu için bir aday verilmeli.');
     }
+    if (state.actionPoints < action.cost) {
+      throw StateError(
+        'Bu hafta ${state.actionPoints} eylem puanı kaldı, '
+        '${action.name} ${action.cost} istiyor.',
+      );
+    }
 
-    final rng = random ?? Random();
     var next = state;
 
     // 1) Aksiyonun etkisi. İşe alımda aksiyonun kendi efekti boştur; onun
-    //    yerine adayın tek seferlik maliyeti bütçeden düşer.
-    // İşe alımda aksiyonun kendi efekti boştur; onun yerine adayın
-    // tek seferlik maliyeti ve (varsa) teklifin ek etkisi uygulanır.
+    //    yerine adayın tek seferlik maliyeti ve (varsa) teklifin ek
+    //    etkisi uygulanır.
     final actionEffect =
         (action.kind == GameActionKind.hire
             ? GameEffect(budgetDelta: -hiringCost(hire!))
@@ -281,7 +325,12 @@ abstract final class GameEngine {
         extraEffect;
     next = applyEffect(next, actionEffect);
 
-    // 1b) Aksiyon sayacı: görevler ve oyun sonu karnesi bunu okuyor.
+    // 2) Harcanan puan.
+    next = next.copyWith(
+      spentActionPoints: next.spentActionPoints + action.cost,
+    );
+
+    // 3) Aksiyon sayacı: görevler ve oyun sonu karnesi bunu okuyor.
     next = next.copyWith(
       actionCounts: {
         ...next.actionCounts,
@@ -289,18 +338,18 @@ abstract final class GameEngine {
       },
     );
 
-    // 1c) Aynı aksiyonun üst üste kaç kez oynandığı.
+    // 4) Aynı aksiyonun üst üste kaç kez oynandığı.
     final streak = next.lastActionId == action.id ? next.actionStreak + 1 : 1;
     next = next.copyWith(lastActionId: action.id, actionStreak: streak);
 
-    // 1d) Bu seri bir yankı tetikliyor mu? Tetiklediyse olay ileri bir
-    //     haftaya planlanır; sonucu bu hafta görünmez.
+    // 5) Bu seri bir yankı tetikliyor mu? Tetiklediyse olay ileri bir
+    //    haftaya planlanır; sonucu bu hafta görünmez.
     final echo = pendingEcho(next);
     if (echo != null) {
       next = scheduleEcho(next, echo);
     }
 
-    // 2) İşe alım: aday ekibe tekil bir kimlikle katılır.
+    // 6) İşe alım: aday ekibe tekil bir kimlikle katılır.
     Employee? hiredEmployee;
     if (action.kind == GameActionKind.hire) {
       hiredEmployee = hire!.copyWith(
@@ -310,21 +359,53 @@ abstract final class GameEngine {
       next = next.copyWith(team: [...next.team, hiredEmployee]);
     }
 
-    // 3) Haftalık nakit akışı. Gelir ve maaşlar işe alım sonrası kadroya
-    //    göre hesaplanır: yeni gelen ilk haftasından itibaren maaş yazar.
+    // 7) Aksiyon bütçeyi sıfıra indirdiyse oyun burada biter; haftanın
+    //    kapanmasını beklemeye gerek yok.
+    next = evaluateOutcome(next);
+
+    return ActionOutcome(
+      previousState: state,
+      state: next,
+      action: action,
+      actionEffect: actionEffect,
+      hiredEmployee: hiredEmployee,
+    );
+  }
+
+  /// Haftayı kapatır: gelir, maaş, pasif etkiler, rakip ve yeni hafta.
+  ///
+  /// Oyuncunun "bu hafta bitti" demesi gereken an. Eylem puanı burada
+  /// yenileniyor, olay kartı ve kod incelemesi burada çekiliyor: haftanın
+  /// sürprizi haftanın sonunda geliyor, ortasında değil.
+  ///
+  /// [opening] verilirse o haftanın aksiyonu sonuç özetine yazılır;
+  /// verilmezse hafta aksiyonsuz kapanmış demektir (oyuncu puanını
+  /// harcamadan haftayı bitirebilir — bazen doğru hamle budur).
+  static SprintResult endWeek(
+    GameState state, {
+    Random? random,
+    ActionOutcome? opening,
+  }) {
+    _requirePlayable(state);
+
+    final rng = random ?? Random();
+    var next = state;
+
+    // 1) Haftalık nakit akışı. Gelir ve maaşlar o anki kadroya göre:
+    //    hafta içinde işe alınan ilk haftasından itibaren maaş yazar.
     final revenueCollected = collectableCash(next);
     next = next.copyWith(budget: next.budget + revenueCollected);
 
-    // 4) Gelirden doğan değerleme büyümesi. Teknik borç ve moral bu
+    // 2) Gelirden doğan değerleme büyümesi. Teknik borç ve moral bu
     //    büyümeyi birlikte ölçekler.
     final valuationGrowth = weeklyValuationGrowth(next);
     next = next.copyWith(valuation: next.valuation + valuationGrowth);
 
-    // 5) Ekibin pasif borç/moral etkisi (azalan verimle).
+    // 3) Ekibin pasif borç/moral etkisi (azalan verimle).
     final teamPassive = teamEffect(next);
     next = applyEffect(next, teamPassive);
 
-    // 6) Teknik borcun doğal artışı, yüksek borç cezası ve moralin
+    // 4) Teknik borcun doğal artışı, yüksek borç cezası ve moralin
     //    doğal aşınması.
     final debtEffect = debtPressure(
       next.techDebt,
@@ -334,45 +415,387 @@ abstract final class GameEngine {
     final decay = GameEffect(moraleDelta: -moraleDecay(next));
     next = applyEffect(next, debtEffect + decay);
 
-    // 7) Rakip de bir hafta çalıştı.
+    // 4b) Açık projenin haftalık gideri.
+    //
+    // Proje bekletmek bedava olsaydı puanını yatırır, unutur, bir gün
+    // biterdi. Gider projeyi bir karar olarak ayakta tutuyor.
+    var projectCost = 0;
+    final yurutulen = activeProjectOf(next);
+    if (yurutulen != null) {
+      projectCost = yurutulen.weeklyCost;
+      next = next.copyWith(budget: next.budget - projectCost);
+    }
+
+    // 5) Rakip de bir hafta çalıştı.
+    final rivalBefore = next.rivalValuation;
     final rivalStep = rivalGrowth(next);
     next = next.copyWith(rivalValuation: next.rivalValuation + rivalStep);
 
-    // 8) Hafta ilerler.
-    next = next.copyWith(week: next.week + 1);
+    // 6) Hafta ilerler ve eylem puanı yenilenir.
+    next = next.copyWith(week: next.week + 1, spentActionPoints: 0);
 
-    // 8b) Terfiler: hak kazanan junior'lar yükselir.
+    // 6a) Haftanın değerlemesi eğilim çizgisine yazılır.
+    //
+    // Hafta ilerledikten *sonra* yazılıyor: çizgi "bu hafta nereye
+    // geldik" sorusunun cevabı, "geçen hafta neredeydik" değil.
+    next = next.copyWith(valuationHistory: pushValuation(next));
+
+    // 6b) Terfiler: hak kazanan junior'lar yükselir.
     final promotions = applyPromotions(next);
     next = next.copyWith(team: promotions.team);
 
-    // 9) Aday havuzu: süresi dolanlar gider, boşalan yer dolar.
+    // 7) Aday havuzu: süresi dolanlar gider, boşalan yer dolar.
     final market = CandidateService.refresh(next, rng);
     next = next.copyWith(candidates: market.pool);
 
-    // 10) Olay kartı çekilişi.
-    final event = rollEvent(next, rng);
-    if (event != null) {
-      next = next.copyWith(pendingEventId: event.id);
+    // 7a) Rakibin bu haftaki hamlesi.
+    //
+    // Aday havuzu tazelendikten *sonra*: önce çalıştırılınca
+    // rakibin kaptığı adayın yerini piyasa aynı hafta dolduruyor
+    // ve hırsızlık hiç görünmüyordu.
+    //
+    // Bileşik büyüme rakibi bir grafik yapıyordu, bir şirket değil.
+    // Hamle onu somutlaştırıyor: ilan açıyor ve adayın gidiyor,
+    // feature çıkarıyor ve gelirin düşüyor.
+    final rivalMove = rollWorldMove(next, kRivalMoves, rng);
+    final stolen = <Candidate>[];
+    if (rivalMove != null) {
+      next = applyEffect(next, rivalMove.effect);
+      if (rivalMove.stealsCandidate && next.candidates.isNotEmpty) {
+        // Kaçırılan aday, süresi dolanlarla aynı satırda görünüyor:
+        // oyuncunun gördüğü şey ikisinde de aynı — bir isim gitti.
+        stolen.add(next.candidates.first);
+        next = next.copyWith(candidates: next.candidates.sublist(1));
+      }
     }
 
-    // 11) Kazanma/kaybetme kontrolü.
+    // 7b) Teknik borcun arızası.
+    //
+    // Borç bir yüzde olmaktan çıkıyor: kırk dakika kapalı kalan bir
+    // ödeme servisi, geri alınan bir sürüm. Eşikler yüksek — borç
+    // düşükken bunlar olmuyor ve oyuncu bağı kendi kuruyor.
+    final incident = rollWorldMove(next, kDebtIncidents, rng);
+    if (incident != null) next = applyEffect(next, incident.effect);
+
+    // 7b) Hikâye anı. Haftanın en önemli kesintisi bu, o yüzden
+    //     önce ona bakılıyor: proje teklifi de olay kartı da
+    //     bekleyebilir, senaryo bekleyemez.
+    //
+    //     Sıra bir zamanlar tersti ve teklif hikâyeyi bastırıyordu:
+    //     oyuncu teklifi ne kabul ne ret ederse teklif her hafta
+    //     yeniden çıkıyor, senaryo hiç başlamıyordu.
+    final beat = rollStoryBeat(next);
+    if (beat != null) {
+      next = next.copyWith(pendingBeatId: beat.id);
+    }
+
+    // 7c) Yeni proje teklifi. Açık proje varken teklif gelmiyor:
+    //     ikisini birden yürütemiyorsun, sorulması da anlamsız.
+    //     Hikâye sahnesi çıktıysa teklif bir hafta bekliyor — üst
+    //     üste iki büyük sahne oyuncuyu savuruyor.
+    final offered = (next.hasActiveProject || beat != null)
+        ? null
+        : nextProjectOffer(next);
+
+    // 8) Olay kartı çekilişi. Hikâye anı varsa bu hafta kart yok.
+    final event = beat != null ? null : rollEvent(next, rng);
+    CodeReviewCard? review;
+    if (event != null) {
+      next = next.copyWith(pendingEventId: event.id);
+    } else if (beat != null) {
+      // Hikâye anı çıktıysa bu hafta başka kart sorulmuyor.
+    } else {
+      // 8b) Olay çıkmadıysa kod incelemesi sorusu gelebilir. İkisi aynı
+      // hafta açılmıyor: üst üste iki karar oyuncuyu savuruyor.
+      review = rollCodeReview(next, rng);
+      if (review != null) {
+        next = next.copyWith(pendingReviewId: review.id);
+      }
+    }
+
+    // 9) Kazanma/kaybetme kontrolü.
     next = evaluateOutcome(next);
 
     return SprintResult(
-      previousState: state,
+      previousState: opening?.previousState ?? state,
       state: next,
-      action: action,
-      actionEffect: actionEffect,
+      action: opening?.action,
+      actionEffect: opening?.actionEffect ?? GameEffect.none,
       teamEffect: teamPassive,
       debtEffect: debtEffect + decay,
       revenueCollected: revenueCollected,
+      projectCost: projectCost,
+      offeredProject: offered,
       valuationGrowth: valuationGrowth,
-      rivalGrowth: rivalStep,
-      lostCandidates: market.left,
+      rivalGrowth: next.rivalValuation - rivalBefore,
+      rivalMove: rivalMove,
+      debtIncident: incident,
+      lostCandidates: [...market.left, ...stolen],
       promoted: promotions.promoted,
-      hiredEmployee: hiredEmployee,
+      hiredEmployee: opening?.hiredEmployee,
       triggeredEvent: event,
+      triggeredReview: review,
+      triggeredBeat: beat,
     );
+  }
+
+  /// Bu haftanın hamlesi; yoksa `null`.
+  ///
+  /// Koşulu sağlayanlar arasından ağırlıklı çekiliş. Her hafta bir
+  /// hamle çıkmıyor: [GameBalance.worldMoveChance] kadar bir ihtimal
+  /// var, çünkü her hafta bir şey olan bir dünya bir süre sonra
+  /// gürültü oluyor.
+  static WorldMove? rollWorldMove(
+    GameState state,
+    List<WorldMove> pool,
+    Random rng,
+  ) {
+    if (rng.nextDouble() > GameBalance.worldMoveChance) return null;
+
+    final uygun = [
+      for (final move in pool)
+        if (move.when.matches(state)) move,
+    ];
+    if (uygun.isEmpty) return null;
+
+    final toplam = uygun.fold<int>(0, (sum, move) => sum + move.weight);
+    var pick = rng.nextInt(toplam);
+    for (final move in uygun) {
+      pick -= move.weight;
+      if (pick < 0) return move;
+    }
+    return uygun.last;
+  }
+
+  /// Bu hafta oynayacak hikâye anı; yoksa `null`.
+  ///
+  /// Rastgelelik yok: koşulları sağlayan, henüz görülmemiş anlardan
+  /// önceliği en büyük olanı seçiliyor. Zeynep teknik borç yüksek
+  /// olduğu için şikâyet ediyor, zar öyle düştüğü için değil —
+  /// oyuncu sahneyle kendi kararı arasında bağ kurabilsin diye.
+  static StoryBeat? rollStoryBeat(GameState state) {
+    StoryBeat? best;
+    for (final beat in kStoryBeats) {
+      if (state.seenBeatIds.contains(beat.id)) continue;
+      if (!beat.when.matches(state)) continue;
+      if (best == null || beat.priority > best.priority) best = beat;
+    }
+    return best;
+  }
+
+  /// Bekleyen hikâye anını kapatır.
+  ///
+  /// [choice] yalnızca seçenekli sahnelerde veriliyor; anlatı
+  /// sahnelerinde `null`.
+  static StoryResolution resolveStoryBeat(
+    GameState state,
+    StoryBeat beat, {
+    StoryChoice? choice,
+  }) {
+    if (state.pendingBeatId != beat.id) {
+      throw StateError(
+        'Bekleyen sahne "${state.pendingBeatId}", "${beat.id}" değil.',
+      );
+    }
+    if (choice != null && beat.choiceById(choice.id) == null) {
+      throw ArgumentError(
+        '"${choice.id}" seçeneği "${beat.id}" sahnesine ait değil.',
+      );
+    }
+    if (choice == null && beat.choices.isNotEmpty) {
+      throw ArgumentError('"${beat.id}" sahnesi bir seçim bekliyor.');
+    }
+
+    var next = applyEffect(state, beat.effect);
+    if (choice != null) next = applyEffect(next, choice.effect);
+
+    // Giden kişi: kadronun en kıdemlisi gidiyor, en yenisi değil.
+    // Ayrılığın acıtması gerekiyor ve en çok acıtan, en çok bileni.
+    Employee? leaving;
+    if ((beat.firesEmployee || (choice?.firesEmployee ?? false)) &&
+        next.team.isNotEmpty) {
+      leaving = next.team.reduce(
+        (a, b) => b.level.index > a.level.index ? b : a,
+      );
+      next = next.copyWith(
+        team: [
+          for (final e in next.team)
+            if (!identical(e, leaving)) e,
+        ],
+      );
+    }
+
+    final flags = <String>[...next.storyFlags];
+    for (final flag in [beat.setsFlag, choice?.setsFlag]) {
+      if (flag != null && !flags.contains(flag)) flags.add(flag);
+    }
+
+    next = next.copyWith(
+      clearPendingBeat: true,
+      seenBeatIds: next.seenBeatIds.contains(beat.id)
+          ? next.seenBeatIds
+          : [...next.seenBeatIds, beat.id],
+      storyFlags: flags,
+    );
+    next = evaluateOutcome(next);
+
+    return StoryResolution(
+      previousState: state,
+      state: next,
+      beat: beat,
+      choice: choice,
+      leaving: leaving,
+    );
+  }
+
+  /// Durumdaki açık projenin tanımı; yoksa `null`.
+  static Project? activeProjectOf(GameState state) {
+    final active = state.activeProject;
+    if (active == null) return null;
+    return projectById(active.projectId);
+  }
+
+  /// Bu hafta teklif edilebilecek proje; yoksa `null`.
+  ///
+  /// Sırayla ilk uyanı veriyor, rastgele seçmiyor: projeler oyunun
+  /// omurgası, hangi sırayla geleceği şansa bırakılmamalı.
+  static Project? nextProjectOffer(GameState state) {
+    for (final project in kProjects) {
+      if (state.completedProjectIds.contains(project.id)) continue;
+      if (state.declinedProjectIds.contains(project.id)) continue;
+      if (state.week < project.minWeek) continue;
+      if (state.valuation < project.minValuation) continue;
+      if (state.team.length < project.requiresTeamSize) continue;
+      return project;
+    }
+    return null;
+  }
+
+  /// Teklifi kabul eder: proje açılır.
+  ///
+  /// Bekleyen bir kart varken de çağrılabiliyor — `_requirePlayable`
+  /// kullanılmıyor. Teklif paneli hafta kapanış akışının içinde, olay
+  /// kartı çekildikten *sonra* açılıyor: aynı hafta hem olay hem
+  /// teklif çıktığında projeyi kabul etmek oyunu çökertiyordu.
+  /// Projeyi açmak haftayı ilerletmiyor, o yüzden kart beklemesi
+  /// buna engel değil.
+  static GameState startProject(GameState state, Project project) {
+    if (!state.isPlaying) {
+      throw StateError('Oyun bitmiş durumda proje açılamaz.');
+    }
+    if (state.hasActiveProject) {
+      throw StateError('Zaten açık bir proje var: ${state.activeProject}');
+    }
+    return state.copyWith(
+      activeProject: ActiveProject(
+        projectId: project.id,
+        investedPoints: 0,
+        startedWeek: state.week,
+      ),
+    );
+  }
+
+  /// Teklifi geri çevirir: bir daha sorulmuyor.
+  static GameState declineProject(GameState state, Project project) => state
+      .copyWith(declinedProjectIds: [...state.declinedProjectIds, project.id]);
+
+  /// Açık projeye bir hafta emek yatırır.
+  ///
+  /// [points] kadar eylem puanı harcanıyor. Yeterli puan yoksa atıyor —
+  /// sessizce yarısını yatırmak, oyuncunun bastığı düğmenin ne yaptığını
+  /// bilmemesi demek olurdu.
+  static ProjectProgress workOnProject(GameState state, {int points = 1}) {
+    _requirePlayable(state);
+    // Projeye çalışmak bir aksiyon: bekleyen kart varken yapılamıyor.
+    final active = state.activeProject;
+    final project = activeProjectOf(state);
+    if (active == null || project == null) {
+      throw StateError('Açık proje yokken projeye çalışılamaz.');
+    }
+    if (state.actionPoints < points) {
+      throw StateError(
+        'Eylem puanı yetmiyor: ${state.actionPoints} var, $points gerekiyor.',
+      );
+    }
+
+    final invested = active.investedPoints + points;
+    var next = state.copyWith(
+      spentActionPoints: state.spentActionPoints + points,
+    );
+
+    if (invested < project.requiredPoints) {
+      return ProjectProgress(
+        previousState: state,
+        state: next.copyWith(
+          activeProject: active.copyWith(investedPoints: invested),
+        ),
+        project: project,
+        investedPoints: invested,
+        spentPoints: points,
+        completed: false,
+      );
+    }
+
+    // Bitti: ödül uygulanıyor ve proje kapanıyor.
+    next = applyEffect(next, project.reward);
+    next = next.copyWith(
+      clearActiveProject: true,
+      completedProjectIds: [...next.completedProjectIds, project.id],
+    );
+    next = evaluateOutcome(next);
+
+    return ProjectProgress(
+      previousState: state,
+      state: next,
+      project: project,
+      investedPoints: project.requiredPoints,
+      spentPoints: points,
+      completed: true,
+    );
+  }
+
+  /// Açık projeyi yarıda bırakır: emek gider, moral düşer.
+  static GameState abandonProject(GameState state) {
+    if (!state.isPlaying) {
+      throw StateError('Oyun bitmiş durumda proje bırakılamaz.');
+    }
+    final project = activeProjectOf(state);
+    if (project == null) {
+      throw StateError('Açık proje yokken bırakılamaz.');
+    }
+    var next = applyEffect(
+      state,
+      GameEffect(moraleDelta: -project.abandonMoralePenalty),
+    );
+    // Bırakılan proje `declined` sayılmıyor: oyuncu fikrini değiştirip
+    // yeniden başlayabilsin — ama baştan, yatırdığı emek yanarak.
+    next = next.copyWith(clearActiveProject: true);
+    return evaluateOutcome(next);
+  }
+
+  /// Oyun oynanabilir durumda mı? Değilse sebebini söyleyerek atar.
+  static void _requirePlayable(GameState state) {
+    if (!state.isPlaying) {
+      throw StateError('Oyun bitmiş durumda hafta oynatılamaz.');
+    }
+    if (state.hasPendingEvent) {
+      throw StateError(
+        'Karar bekleyen bir olay kartı var: ${state.pendingEventId}. '
+        'Önce resolveEvent çağrılmalı.',
+      );
+    }
+    if (state.hasPendingReview) {
+      throw StateError(
+        'Cevap bekleyen bir kod incelemesi var: ${state.pendingReviewId}. '
+        'Önce resolveCodeReview çağrılmalı.',
+      );
+    }
+    if (state.hasPendingBeat) {
+      throw StateError(
+        'Kapanmamış bir hikâye sahnesi var: ${state.pendingBeatId}. '
+        'Önce resolveStoryBeat çağrılmalı.',
+      );
+    }
   }
 
   /// Oyuncunun şu an üzerinde çalıştığı görev.
@@ -640,6 +1063,148 @@ abstract final class GameEngine {
       state: next,
       card: card,
       choice: choice,
+    );
+  }
+
+  // --- Kod incelemeleri --------------------------------------------------
+
+  /// Bu hafta sorulabilecek kod incelemesi sorusu (yoksa `null`).
+  ///
+  /// Havuz haftaya göre açılıyor: soruların `minWeek` değerleri kolaydan
+  /// zora doğru arttığı için oyuncu oyun ilerledikçe daha zor desenlerle
+  /// karşılaşıyor. Görülmüş sorular havuz tükenene kadar tekrar
+  /// gelmiyor; tükenince baştan başlıyor ki uzun oyunlarda soru bitmesin.
+  static CodeReviewCard? rollCodeReview(GameState state, Random random) {
+    if (state.hasPendingReview) return null;
+
+    // Planlanmış takip soruları rastgele çekilişin önüne geçiyor ve
+    // bekleme dönemine takılmıyor: oyuncunun kendi cevabının sonucu
+    // şansa bırakılacak bir şey değil.
+    final takip = dueScheduledReview(state);
+    if (takip != null) return takip;
+
+    if (state.week <= GameBalance.codeReviewGraceWeeks) return null;
+    if (random.nextDouble() >= GameBalance.codeReviewChance) return null;
+
+    // Takip soruları havuzda yok: yalnızca kendilerini doğuran cevap
+    // verildiyse gelirler, yoksa bağlamsız bir sahne açılırdı.
+    final uygun = kCodeReviews
+        .where((card) => !card.isFollowUp && card.minWeek <= state.week)
+        .toList(growable: false);
+    if (uygun.isEmpty) return null;
+
+    final gorulmemis = uygun
+        .where((card) => !state.seenReviewIds.contains(card.id))
+        .toList(growable: false);
+    final havuz = gorulmemis.isNotEmpty ? gorulmemis : uygun;
+
+    return havuz[random.nextInt(havuz.length)];
+  }
+
+  /// Zamanı gelmiş planlanmış takip sorusu (varsa).
+  ///
+  /// Birden fazla varsa en erken planlanan önce gelir; aynı hafta iki
+  /// sonucun üst üste binmesi anlatıyı karıştırırdı.
+  static CodeReviewCard? dueScheduledReview(GameState state) {
+    String? bestId;
+    var bestWeek = 1 << 30;
+
+    for (final entry in state.scheduledReviews.entries) {
+      if (entry.value > state.week) continue;
+      if (entry.value < bestWeek) {
+        bestWeek = entry.value;
+        bestId = entry.key;
+      }
+    }
+
+    return bestId == null ? null : codeReviewById(bestId);
+  }
+
+  /// Bir cevabın kaynaklara etkisi.
+  ///
+  /// Doğru cevap borcu düşürüp morali ve değerlemeyi artırıyor; yanlış
+  /// cevap borcu artırıp morali düşürüyor. Ceza ödülden büyük: yanlış
+  /// deseni seçmek gerçek hayatta da düzeltmekten pahalı.
+  static GameEffect reviewEffect(CodeReviewCard card, {required bool correct}) {
+    final anahtar = card.difficulty.name;
+    if (correct) {
+      final zorlukCarpani = switch (card.difficulty) {
+        ReviewDifficulty.easy => 1,
+        ReviewDifficulty.medium => 2,
+        ReviewDifficulty.hard => 3,
+      };
+      return GameEffect(
+        techDebtDelta: -(GameBalance.reviewDebtReward[anahtar] ?? 3),
+        moraleDelta: GameBalance.reviewMoraleReward,
+        valuationDelta: GameBalance.reviewValuationReward * zorlukCarpani,
+      );
+    }
+    return GameEffect(
+      techDebtDelta: GameBalance.reviewDebtPenalty[anahtar] ?? 4,
+      moraleDelta: -GameBalance.reviewMoralePenalty,
+    );
+  }
+
+  /// Cevap bekleyen kod incelemesini oyuncunun seçimiyle kapatır.
+  ///
+  /// Seçenek [card] içinde yoksa ya da durumda bekleyen soru bu kart
+  /// değilse hata atar.
+  static ReviewResolution resolveCodeReview(
+    GameState state,
+    CodeReviewCard card,
+    CodeOption option,
+  ) {
+    if (state.pendingReviewId != card.id) {
+      throw StateError(
+        'Bekleyen soru "${state.pendingReviewId}", "${card.id}" değil.',
+      );
+    }
+    // Kimlik karşılaştırması yetmiyor: bütün kartlar 'a', 'b', 'c'
+    // kimliklerini kullanıyor, yani başka bir kartın seçeneği kimlik
+    // kontrolünden geçip yanlış `isCorrect` değeriyle puanlanabilirdi.
+    // Nesnenin kartın kendi listesinden geldiğini doğruluyoruz.
+    if (!identical(card.optionById(option.id), option)) {
+      throw ArgumentError(
+        '"${option.id}" seçeneği "${card.id}" sorusuna ait değil.',
+      );
+    }
+    // Kimlik kontrolünden geçtiyse nesne kartın kendi listesinden geliyor.
+    final kartinSecenegi = option;
+
+    // Puanlamada kartın kendi nesnesi esas alınıyor, çağıranın verdiği
+    // değil: doğruluk bilgisinin tek kaynağı içerik dosyası.
+    final dogru = kartinSecenegi.isCorrect;
+    final effect = reviewEffect(card, correct: dogru);
+
+    // Bu kart planlanmış bir takipse artık beklemiyor.
+    final planlanan = Map<String, int>.from(state.scheduledReviews)
+      ..remove(card.id);
+
+    // Seçim yeni bir takip doğuruyorsa sıraya gir. Görülmüş bir soruyu
+    // yeniden planlamıyoruz: aynı sahne iki kez oynamasın.
+    final takipId = kartinSecenegi.followUpId;
+    if (takipId != null && !state.seenReviewIds.contains(takipId)) {
+      planlanan[takipId] = state.week + kartinSecenegi.followUpDelayWeeks;
+    }
+
+    var next = applyEffect(state, effect);
+    next = next.copyWith(
+      clearPendingReview: true,
+      seenReviewIds: state.seenReviewIds.contains(card.id)
+          ? state.seenReviewIds
+          : [...state.seenReviewIds, card.id],
+      correctReviews: dogru ? state.correctReviews + 1 : state.correctReviews,
+      wrongReviews: dogru ? state.wrongReviews : state.wrongReviews + 1,
+      scheduledReviews: planlanan,
+    );
+    next = evaluateOutcome(next);
+
+    return ReviewResolution(
+      previousState: state,
+      state: next,
+      card: card,
+      chosen: kartinSecenegi,
+      effect: effect,
     );
   }
 

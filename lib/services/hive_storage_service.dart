@@ -118,6 +118,19 @@ class HiveStorageService implements StorageService {
       _requireBox.put(StorageKeys.language, language.code);
 
   @override
+  String get themePaletteId {
+    final raw = _requireBox.get(StorageKeys.themePalette);
+    if (raw is! String || raw.isEmpty) {
+      return StorageKeys.defaultThemePaletteId;
+    }
+    return raw;
+  }
+
+  @override
+  Future<void> setThemePaletteId(String id) =>
+      _requireBox.put(StorageKeys.themePalette, id);
+
+  @override
   Future<void> close() async {
     await _box?.close();
     _box = null;

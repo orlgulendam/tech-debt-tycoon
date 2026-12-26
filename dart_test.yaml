@@ -24,3 +24,5 @@ paths:
   - test/storage_service_test.dart
   - test/ad_service_test.dart
   - test/game_provider_test.dart
+  - test/theme_selection_test.dart
+  - test/code_review_test.dart

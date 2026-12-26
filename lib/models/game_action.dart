@@ -30,6 +30,7 @@ class GameAction {
     required this.kind,
     required this.effect,
     required this.iconId,
+    this.cost = 1,
   });
 
   /// Tekil kimlik (ör. `action_ship_feature`).
@@ -49,6 +50,14 @@ class GameAction {
 
   /// İkon tanımlayıcısı. Aşama 3'te tema katmanı bir ikona eşler.
   final String iconId;
+
+  /// Bu aksiyonun kaç eylem puanı yediği.
+  ///
+  /// Haftanın bir karar alanı olmasının sebebi bu: iki puanla iki küçük
+  /// iş mi yaparsın, yoksa birini mi? Her aksiyon bir hafta demek
+  /// olsaydı — ki eskiden öyleydi — seçim diye bir şey olmazdı, sadece
+  /// sıra olurdu.
+  final int cost;
 
   // Efektin alanlarına kısayollar — UI ve testler tek tek alanlara
   // `action.effect.budgetDelta` yazmak zorunda kalmasın.
@@ -78,6 +87,7 @@ class GameAction {
     GameActionKind? kind,
     GameEffect? effect,
     String? iconId,
+    int? cost,
   }) => GameAction(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -85,6 +95,7 @@ class GameAction {
     kind: kind ?? this.kind,
     effect: effect ?? this.effect,
     iconId: iconId ?? this.iconId,
+    cost: cost ?? this.cost,
   );
 
   @override

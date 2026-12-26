@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../providers/providers.dart';
 import '../theme/theme.dart';
 import 'character_bubble.dart';
+import 'surface_card.dart';
 
 /// Oyuncuya "şimdi ne yapmalısın" diyen kart.
 ///
@@ -42,19 +43,21 @@ class ObjectiveCard extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final progress = objective.progressFor(state);
 
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppDimens.radiusCard),
-        side: BorderSide(color: AppColors.info.withValues(alpha: 0.45)),
-      ),
+    // Gölge bilgi rengiyle tonlanıyor: kart listedeki ötekilerle aynı
+    // derinlik dilini konuşuyor ama "buraya bak" diyen tek kart o.
+    // Degrade zemin denendi ve bırakıldı — içindeki konuşma balonunda
+    // karakterin kendi rengi var, renkli zemin o rengi okunmaz yapıyor.
+    return SurfaceCard(
+      border: Border.all(color: AppColors.info.withValues(alpha: 0.45)),
+      shadowTint: AppColors.info,
       child: Padding(
-        padding: const EdgeInsets.all(AppDimens.cardPadding),
+        padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.flag_outlined,
                   size: AppDimens.iconSm,
                   color: AppColors.info,
@@ -115,7 +118,7 @@ class ObjectivesDoneCard extends ConsumerWidget {
         padding: const EdgeInsets.all(AppDimens.cardPadding),
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.flag_outlined,
               size: AppDimens.iconMd,
               color: AppColors.good,

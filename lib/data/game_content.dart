@@ -16,12 +16,14 @@ library;
 
 import '../l10n/app_language.dart';
 import '../models/character.dart';
+import '../models/code_review_card.dart';
 import '../models/employee.dart';
 import '../models/event_card.dart';
 import '../models/game_action.dart';
 import '../models/glossary_term.dart';
 import 'actions.dart';
 import 'characters.dart';
+import 'code_reviews.dart';
 import 'events.dart';
 import 'glossary.dart';
 
@@ -31,6 +33,7 @@ export 'candidate_names.dart';
 export 'actions.dart';
 export 'chapters.dart';
 export 'characters.dart';
+export 'code_reviews.dart';
 export 'events.dart';
 export 'glossary.dart';
 export 'objectives.dart';
@@ -46,6 +49,7 @@ class GameContent {
     required this.hireOptions,
     required this.events,
     required this.glossary,
+    required this.codeReviews,
   });
 
   /// İçeriğin dili.
@@ -66,6 +70,9 @@ class GameContent {
   /// Sözlük terimleri.
   final List<GlossaryTerm> glossary;
 
+  /// Kod incelemesi soruları (desene uygun kodu seçtiren kartlar).
+  final List<CodeReviewCard> codeReviews;
+
   /// Türkçe içerik.
   static const GameContent turkish = GameContent(
     language: AppLanguage.tr,
@@ -74,6 +81,7 @@ class GameContent {
     hireOptions: kHireOptions,
     events: kEventCards,
     glossary: kGlossaryTerms,
+    codeReviews: kCodeReviews,
   );
 
   /// Dile göre içerik kayıt tablosu. Yeni dil buraya eklenir.

@@ -6,6 +6,7 @@ library;
 
 export 'career_stats.dart';
 export 'chapter.dart';
+export 'code_review_card.dart';
 export 'character.dart';
 export 'cto_profile.dart';
 export 'action_echo.dart';
@@ -22,4 +23,7 @@ export 'glossary_term.dart';
 export 'hint_result.dart';
 export 'model_utils.dart';
 export 'objective.dart';
+export 'project.dart';
 export 'sprint_result.dart';
+export 'story_beat.dart';
+export 'world_move.dart';

@@ -1,65 +1,74 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/game_state.dart';
+import 'app_palette.dart';
 
-/// Oyunun renk paleti — "Aydınlık Ofis".
-///
-/// Sıcak gri bir zemin, beyaz kartlar ve koyu metin. Nötrler bilinçli
-/// olarak saf gri değil: zeminde hafif sıcak (bej) bir sapma var, böylece
-/// ekran steril bir tablo gibi değil bir ofis gibi duruyor.
+export 'app_palette.dart';
+
+/// Oyunun renk paleti.
 ///
 /// Renkler doğrudan widget'lara yazılmaz; hepsi buradan okunur. Metriğe
 /// göre renk seçimi de burada ([forTechDebt], [forMorale], [forBudget]),
 /// böylece "hangi sayı ne zaman kırmızı olur" kararı tek yerde durur.
+///
+/// Buradaki alanlar sabit değil, yürürlükteki [palette]'e bakan getter'lar:
+/// oyuncu temayı değiştirdiğinde 240 çağrı yerinin hiçbiri değişmek zorunda
+/// kalmadan yeni rengi okuyor. Paleti değiştirmek tek başına ekranı
+/// yenilemez — `MaterialApp` yeni temayla baştan kurulduğu için widget'lar
+/// bir sonraki `build` sırasında yeni değerleri alır.
 abstract final class AppColors {
-  // --- Zemin katmanları --------------------------------------------------
-  // Üç kademe: ekran zemini, kart, kart içi vurgu. Açık temada derinlik
-  // kademe + ince kenarlıkla anlatılıyor, ağır gölgeyle değil.
+  /// Yürürlükteki palet.
+  ///
+  /// Tema kurulurken ayarlanır (bkz. `AppTheme.forPalette`); başka yerden
+  /// değiştirilmemeli, yoksa ekrandaki renkler temayla ayrı düşer.
+  static AppPalette palette = AppPalette.lightOffice;
 
-  /// Ekran zemini (sıcak kırık beyaz).
-  static const Color background = Color(0xFFF5F3EF);
+  // --- Zemin katmanları --------------------------------------------------
+  // Üç kademe: ekran zemini, kart, kart içi vurgu. Derinlik kademe + ince
+  // kenarlıkla anlatılıyor, ağır gölgeyle değil.
+
+  /// Ekran zemini.
+  static Color get background => palette.background;
 
   /// Kart ve panel zemini.
-  static const Color surface = Color(0xFFFFFFFF);
+  static Color get surface => palette.surface;
 
   /// Kart içindeki vurgulu alan (girinti, çubuk arkaplanı, seçili satır).
-  static const Color surfaceAlt = Color(0xFFEFEBE4);
+  static Color get surfaceAlt => palette.surfaceAlt;
 
   /// Kenarlık ve ayırıcı çizgiler.
-  static const Color border = Color(0xFFDCD6CB);
+  static Color get border => palette.border;
 
   // --- Metin -------------------------------------------------------------
 
   /// Ana metin.
-  static const Color textPrimary = Color(0xFF1C2430);
+  static Color get textPrimary => palette.textPrimary;
 
   /// İkincil metin (açıklama, alt satır).
-  static const Color textSecondary = Color(0xFF5A6675);
+  static Color get textSecondary => palette.textSecondary;
 
   /// Soluk metin (etiket, yardımcı not).
-  static const Color textMuted = Color(0xFF8A94A3);
+  static Color get textMuted => palette.textMuted;
 
   /// Renkli zemin üstünde kullanılacak metin.
-  static const Color textOnAccent = Color(0xFFFFFFFF);
+  static Color get textOnAccent => palette.textOnAccent;
 
   // --- Durum renkleri ----------------------------------------------------
-  // Açık zeminde okunabilmeleri için koyulaştırıldılar: koyu temadaki
-  // neon tonlar beyaz üstünde kontrastı tutturamıyordu.
 
   /// Yeşil: iyi durum, başarı, birincil eylem.
-  static const Color good = Color(0xFF12A65B);
+  static Color get good => palette.good;
 
   /// Turuncu: uyarı, dikkat gerektiren durum.
-  static const Color warning = Color(0xFFD98324);
+  static Color get warning => palette.warning;
 
   /// Kırmızı: tehlike, kayıp, kritik durum.
-  static const Color danger = Color(0xFFD94F4F);
+  static Color get danger => palette.danger;
 
   /// Mavi: bilgi, değerleme, nötr vurgu.
-  static const Color info = Color(0xFF2E72C8);
+  static Color get info => palette.info;
 
   /// Mor: sözlük ve eğitici içerik vurgusu.
-  static const Color accent = Color(0xFF7B52C7);
+  static Color get accent => palette.accent;
 
   // --- Metriğe göre renk -------------------------------------------------
 
@@ -85,6 +94,15 @@ abstract final class AppColors {
     if (budget <= 0) return danger;
     if (budget <= GameState.lowBudgetThreshold) return warning;
     return good;
+  }
+
+  /// Kod incelemesi isabet oranının rengi (0-100).
+  ///
+  /// [forBudget] ile karıştırılmamalı: o para eşiğine bakıyor, bu yüzdeye.
+  static Color forAccuracy(int accuracy) {
+    if (accuracy >= 70) return good;
+    if (accuracy >= 40) return warning;
+    return danger;
   }
 
   /// Bir sayısal değişimin rengi: artış yeşil, azalış kırmızı.

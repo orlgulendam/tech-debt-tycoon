@@ -129,8 +129,37 @@ docs/                          # kılavuz, mağaza ve gizlilik belgeleri
 
 ### Mimari kararlar
 
-- **Görsel yön:** Tek tema, "Aydınlık Ofis" — sıcak kırık beyaz zemin,
-  beyaz kartlar, koyu metin. Nötrler bilinçli olarak saf gri değil.
+- **Görsel yön:** İki tema. Varsayılan "Aydınlık Ofis" — sıcak kırık beyaz
+  zemin, beyaz kartlar, koyu metin; nötrler bilinçli olarak saf gri değil.
+  Yanında "Koyu Terminal" — koyu slate zemin, neon vurgular, IDE estetiği.
+  Seçim oyuncunun ve kayıtlı; sistem temasına bakılmıyor. Renkler
+  `AppColors` üzerinden okunduğu için widget'lar hangi temada olduklarını
+  bilmiyor; palet değişince tema baştan kuruluyor
+  (`lib/theme/app_palette.dart`).
+- **Derinlik dili:** Kartlar tek bir `elevation` sayısından değil, iki
+  katmanlı gölgeden geliyor (`lib/theme/app_elevation.dart`): yakın ve sert
+  bir gölge kenarı tanımlıyor, uzak ve yumuşak olanı kartı zeminden
+  kaldırıyor. Tek gölge ya kenarı belirsiz bırakıyordu ya da bulanık
+  duruyordu. Hiyerarşiyi gölge tek başına taşımıyor — köşe yarıçapı da
+  taşıyor: sıradan kart 18, öne çıkan kart 22, düğmeler hap biçiminde.
+  Koyu temada gölge görünmediği için kenarlık duruyor; katmanı orada
+  çizgi taşıyor.
+- **Ofis ekranının yerleşimi:** Üstte kahraman bant — selamlama ve ofis
+  sahnesi tek bir degradenin içinde, ekranın iki kenarına dayalı. Sahne
+  eskiden metriklerin altında ayrı bir kart olarak duruyordu ve orada
+  "bir görsel daha" gibi okunuyordu. Gövde bandın içine 30 piksel biniyor;
+  kartların bandı kestiği yer "okunacak şeyler burada başlıyor" sınırı.
+- **Metrik gösterimi:** Yedi sayı eşit ağırlıkta dizilince oyuncu hangisine
+  bakacağını bilmiyordu. Şimdi üç kart var: değerleme (ekranın sahibi,
+  yanında eğilim çizgisi), nakit metrikleri (bölmeli tek satır) ve iki
+  halka. Yüzdelik metrikler çubuk yerine halka: ikisi tek satıra sığıyor
+  ve sayı halkanın ortasında duruyor. Çubuktaki eşik işareti halkada
+  çentik olarak duruyor — oyuncu sınıra *varmadan* önce nerede olduğunu
+  bilmeli.
+- **Eğilim çizgisi:** `GameState.valuationHistory` son on haftanın
+  değerlemesini tutuyor ve çizgi bu gerçek kayıttan çiziliyor. Tek bir
+  sayı "iyi mi gidiyorum" sorusuna cevap vermiyor: 50.000$ yükselirken de
+  düşerken de 50.000$. İki noktadan az veri varsa çizgi hiç çizilmiyor.
 - **Durum yönetimi:** Riverpod. `lib/providers/` bilinçli olarak **saf Dart**
   `riverpod` paketini kullanıyor; `flutter_riverpod`'a yalnızca widget'lar
   dokunuyor. Böylece bütün oyun mantığı `dart test` ile test edilebiliyor.
@@ -190,6 +219,53 @@ yani dört kaynak birbirine bağlı.
 
 Bütün ayar düğmeleri tek dosyada: `lib/data/game_balance.dart`.
 
+## Kod incelemesi
+
+Oyunun eğitici omurgası. Altı farklı soru türü var; hepsi aynı iskeleti
+paylaşıyor (bir sahne, bir konuşan, birkaç seçenek, tam bir doğru) ama
+seçeneğin içinde ne olduğu değişiyor: kod, bir satır numarası ya da bir
+replik.
+
+| Tür | Soru | Ne ölçüyor |
+| --- | --- | --- |
+| **Desen eşleştirme** | Üç koddan hangisi bu desene ait? | Deseni kodda tanımak |
+| **Kod arkeolojisi** | Bu tuhaf kod neden böyle yazılmış? | Çiti kaldırmadan önce sormak |
+| **Tartışma** | Zeynep ile Can aynı fikirde değil, karar senin | Desenin ne zaman doğru olduğu |
+| **İkna** | Mert teknik dil anlamıyor, ona nasıl anlatırsın? | Kararı iş diline çevirmek |
+| **Satır incelemesi** | Can'ın PR'ında hangi satıra yorum yazarsın? | Neyin yoruma değdiği |
+| **Mülakat** | Adaya hangi soruyu sorarsın? | Bilgiyi ortaya çıkarmak |
+
+Yanlış seçenekler "kötü kod" değil: çoğu kendi başına geçerli, sadece
+istenen şey değil (Saga sorusunda orkestrasyon biçimi, ACL sorusunda
+Adapter). Öğretici kısım bu ayrım.
+
+### Kararların geri dönmesi
+
+Oyunun en ayırt edici parçası. Hafta 4'te ayarları Singleton yapmayı
+**doğru** seçersin; hafta 12'de Elif gelip testlerin birbirine
+karıştığını söyler. Desenin doğru olması bedelsiz olduğu anlamına
+gelmiyor ve oyun bunu anlatmak yerine ödeterek öğretiyor.
+
+Teknik olarak olay kartlarının `scheduledEvents` makinesiyle aynı yol:
+bir seçenek `followUpId` taşırsa, cevap verildiğinde o soru ileri bir
+haftaya planlanıyor (`GameState.scheduledReviews`). Takip kartları
+rastgele havuzda yok — yalnızca kendilerini doğuran cevap verildiyse
+geliyorlar.
+
+### Oyundaki yeri
+
+* **Ne zaman çıkar** — hafta sonunda olay kartı çıkmadıysa. İkisi aynı
+  hafta açılmıyor; üst üste iki karar oyuncuyu savuruyor.
+* **Etkisi** — doğru cevap teknik borcu düşürür, morali ve değerlemeyi
+  artırır. Yanlış cevabın cezası ödülden büyük: yanlış deseni seçmek
+  gerçek hayatta da düzeltmekten pahalı.
+* **Alıştırma modu** — Sözlük sekmesindeki "Desen alıştırması" bütün
+  soruları puana dokunmadan açar.
+
+Veri `lib/data/code_reviews_*.dart` içinde (tür başına bir dosya),
+kurallar `GameEngine.rollCodeReview` / `resolveCodeReview` içinde, ekran
+`lib/widgets/sheets/code_review_sheet.dart` içinde.
+
 ## İçerik
 
 | Veri | Adet |
@@ -208,5 +284,9 @@ Bütün ayar düğmeleri tek dosyada: `lib/data/game_balance.dart`.
 | Yönlendirme hedefi | 12, her biri bir karaktere bağlı |
 | Hedef simülasyonu | 56 terminal satırı (12 sahne) |
 | Bölüm | 4 (Garaj, Tohum, Büyüme, Ölçek) |
+| Kod incelemesi sorusu | **64** — 56'sı havuzda, 8'i karar sonucu takip |
+| Soru türü | 6 (desen, arkeoloji, tartışma, ikna, satır, mülakat) |
+| Kod/cevap seçeneği | 192 (her soruda 3) |
+| Tasarım deseni | 30 (Singleton'dan Visitor'a) |
 | Sözlük terimi | 17 |
-| Metin anahtarı | 193 |
+| Metin anahtarı | 244 |

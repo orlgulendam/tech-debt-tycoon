@@ -7,6 +7,7 @@ import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../theme/theme.dart';
 import '../effect_summary.dart';
+import '../surface_card.dart';
 import 'sheet_scaffold.dart';
 
 /// Bir haftanın kapanış özeti.
@@ -38,13 +39,17 @@ class _SprintResultSheetState extends ConsumerState<SprintResultSheet> {
 
     // Gösterilecek satırlar. Boş olanlar hiç eklenmiyor: sıfır dolu bir
     // liste okunmuyor.
+    final action = result.action;
     final rows = <Widget>[
-      _ResultRow(
-        label: strings[StringKey.sprintResultActionLabel],
-        valueText: result.action.name,
-        icon: AppIcons.forId(result.action.iconId),
-        color: AppColors.textPrimary,
-      ),
+      // Hafta aksiyonsuz da kapanabiliyor: puanını harcamadan beklemek
+      // bazen doğru hamle. O zaman bu satır hiç çıkmıyor.
+      if (action != null)
+        _ResultRow(
+          label: strings[StringKey.sprintResultActionLabel],
+          valueText: action.name,
+          icon: AppIcons.forId(action.iconId),
+          color: AppColors.textPrimary,
+        ),
       if (hired != null)
         _ResultRow(
           label: strings.format(StringKey.sprintResultHired, {
@@ -60,6 +65,15 @@ class _SprintResultSheetState extends ConsumerState<SprintResultSheet> {
         icon: AppIcons.revenue,
         color: AppColors.forDelta(result.revenueCollected),
       ),
+      // Proje gideri gelirin hemen altında: ikisi aynı kasadan geçiyor
+      // ve oyuncu haftalık net akışı tek bakışta görmeli.
+      if (result.projectCost > 0)
+        _ResultRow(
+          label: strings[StringKey.projectSprintCost],
+          valueText: formatSignedMoney(-result.projectCost),
+          icon: AppIcons.forId('wrench'),
+          color: AppColors.danger,
+        ),
       _ResultRow(
         label: strings[StringKey.sprintResultValuationGrowth],
         valueText: formatSignedMoney(result.valuationGrowth),
@@ -136,38 +150,124 @@ class _SprintResultSheetState extends ConsumerState<SprintResultSheet> {
       children: [
         for (var i = 0; i < rows.length; i++)
           _Staggered(index: i, child: rows[i]),
+        // Hamleler sayıların altında, kendi kartlarında: "Scaleflow
+        // işe alım ilanı açtı" bir satır değil, olmuş bir şey.
+        // Sayıların arasına sıkıştırılırsa okunmuyor.
+        if (result.rivalMove != null) ...[
+          const SizedBox(height: AppDimens.gapMd),
+          _Staggered(
+            index: rows.length,
+            child: _MoveCard(
+              move: result.rivalMove!,
+              accent: AppColors.danger,
+              icon: Icons.flag_outlined,
+            ),
+          ),
+        ],
+        if (result.debtIncident != null) ...[
+          const SizedBox(height: AppDimens.gapSm),
+          _Staggered(
+            index: rows.length + 1,
+            child: _MoveCard(
+              move: result.debtIncident!,
+              accent: AppColors.warning,
+              icon: AppIcons.techDebt,
+            ),
+          ),
+        ],
         const SizedBox(height: AppDimens.gapMd),
-        _Staggered(
-          index: rows.length,
-          child: Row(
+        // "Sakin bir hafta" satırı yalnızca gerçekten sakinse.
+        // Altında geri alınmış bir sürüm dururken sakin demek,
+        // oyuncunun az önce okuduğu şeyi yalanlıyor.
+        if (result.triggeredEvent != null ||
+            (result.rivalMove == null && result.debtIncident == null))
+          _Staggered(
+            index: rows.length + 2,
+            child: Row(
+              children: [
+                Icon(
+                  result.triggeredEvent != null
+                      ? Icons.priority_high
+                      : Icons.nightlight_outlined,
+                  size: AppDimens.iconSm,
+                  color: result.triggeredEvent != null
+                      ? AppColors.warning
+                      : AppColors.textMuted,
+                ),
+                const SizedBox(width: AppDimens.gapXs),
+                Expanded(
+                  child: Text(
+                    result.triggeredEvent != null
+                        ? strings[StringKey.sprintResultEventIncoming]
+                        : strings[StringKey.sprintResultCalmWeek],
+                    style: textTheme.bodySmall?.copyWith(
+                      color: result.triggeredEvent != null
+                          ? AppColors.warning
+                          : AppColors.textMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: AppDimens.gapSm),
+      ],
+    );
+  }
+}
+
+/// Rakip hamlesinin ya da borç arızasının kartı.
+///
+/// Başlık + ayrıntı + etkisi. Üçü birlikte olmazsa hamle yine bir
+/// satır olup kayboluyor: başlık ne olduğunu, ayrıntı nasıl
+/// hissettirdiğini, etki de neye mal olduğunu söylüyor.
+class _MoveCard extends StatelessWidget {
+  const _MoveCard({
+    required this.move,
+    required this.accent,
+    required this.icon,
+  });
+
+  final WorldMove move;
+  final Color accent;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return SurfaceCard(
+      color: accent.withValues(alpha: 0.08),
+      border: Border.all(color: accent.withValues(alpha: 0.30)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                result.triggeredEvent != null
-                    ? Icons.priority_high
-                    : Icons.nightlight_outlined,
-                size: AppDimens.iconSm,
-                color: result.triggeredEvent != null
-                    ? AppColors.warning
-                    : AppColors.textMuted,
-              ),
-              const SizedBox(width: AppDimens.gapXs),
+              Icon(icon, size: AppDimens.iconSm, color: accent),
+              const SizedBox(width: AppDimens.gapSm),
               Expanded(
                 child: Text(
-                  result.triggeredEvent != null
-                      ? strings[StringKey.sprintResultEventIncoming]
-                      : strings[StringKey.sprintResultCalmWeek],
-                  style: textTheme.bodySmall?.copyWith(
-                    color: result.triggeredEvent != null
-                        ? AppColors.warning
-                        : AppColors.textMuted,
-                  ),
+                  move.headline,
+                  style: textTheme.titleSmall?.copyWith(color: accent),
                 ),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: AppDimens.gapSm),
-      ],
+          const SizedBox(height: AppDimens.gapXs),
+          Text(
+            move.detail,
+            style: textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          if (!move.effect.isEmpty) ...[
+            const SizedBox(height: AppDimens.gapSm),
+            EffectSummary(move.effect),
+          ],
+        ],
+      ),
     );
   }
 }

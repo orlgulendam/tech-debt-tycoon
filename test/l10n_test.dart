@@ -69,6 +69,12 @@ void main() {
         'refactors',
         'hires',
         'gap',
+        'percent',
+        'done',
+        'total',
+        'amount',
+        'points',
+        'morale',
       };
       final pattern = RegExp(r'\{(\w+)\}');
       for (final key in StringKey.values) {

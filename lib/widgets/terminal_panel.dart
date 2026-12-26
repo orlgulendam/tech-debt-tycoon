@@ -125,11 +125,11 @@ class _TerminalPanelState extends State<TerminalPanel> {
         width: double.infinity,
         padding: const EdgeInsets.all(AppDimens.gapMd),
         decoration: BoxDecoration(
-          // Terminal açık temada da koyu kalıyor: gerçek bir terminal
-          // penceresi gibi dursun, arayüzün parçası gibi değil.
-          color: const Color(0xFF14181F),
+          // Terminal açık temada da koyu kalıyor (bkz.
+          // `AppPalette.terminalBackground`).
+          color: AppColors.palette.terminalBackground,
           borderRadius: BorderRadius.circular(AppDimens.radiusButton),
-          border: Border.all(color: const Color(0xFF2A3340)),
+          border: Border.all(color: AppColors.palette.terminalBorder),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

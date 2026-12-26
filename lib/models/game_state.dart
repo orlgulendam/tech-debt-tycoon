@@ -3,6 +3,7 @@ import 'employee.dart';
 import 'game_effect.dart';
 import 'start_scenario.dart';
 import 'model_utils.dart';
+import 'project.dart';
 
 /// Oyunun genel durumu.
 enum GameStatus {
@@ -62,6 +63,18 @@ class GameState {
     this.storyFlags = const [],
     this.scheduledEvents = const {},
     this.seenChapterIds = const [],
+    this.pendingReviewId,
+    this.seenReviewIds = const [],
+    this.correctReviews = 0,
+    this.wrongReviews = 0,
+    this.scheduledReviews = const {},
+    this.valuationHistory = const [],
+    this.spentActionPoints = 0,
+    this.activeProject,
+    this.completedProjectIds = const [],
+    this.declinedProjectIds = const [],
+    this.pendingBeatId,
+    this.seenBeatIds = const [],
   });
 
   // --- Oyun dengesi sabitleri -------------------------------------------
@@ -131,11 +144,19 @@ class GameState {
   /// * 7 — başlangıç senaryoları: `scenarioId`.
   /// * 8 — haftalık ipucu hakkı: `lastHintWeek`.
   /// * 9 — aday pazarı: `candidates`.
+  /// * 10 — kod incelemeleri: `pendingReviewId`, `seenReviewIds`,
+  ///   `correctReviews`, `wrongReviews`.
+  /// * 11 — soru zincirleri: `scheduledReviews`.
+  /// * 12 — değerleme eğilimi: `valuationHistory`.
+  /// * 13 — haftalık eylem puanı: `spentActionPoints`.
+  /// * 14 — çok haftalı projeler: `activeProject`, `completedProjectIds`,
+  ///   `declinedProjectIds`.
+  /// * 15 — senaryo: `pendingBeatId`, `seenBeatIds`.
   ///
   /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
   /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
   /// okunur.
-  static const int schemaVersion = 9;
+  static const int schemaVersion = 15;
 
   // --- Durum alanları ----------------------------------------------------
 
@@ -258,6 +279,107 @@ class GameState {
   /// Aynı bölüm sahnesi iki kez gösterilmesin diye.
   final List<String> seenChapterIds;
 
+  /// Cevap bekleyen kod incelemesi sorusunun kimliği; yoksa `null`.
+  ///
+  /// Olay kartından ayrı tutuluyor: ikisi aynı hafta çıkabilsin diye
+  /// değil — tam tersine, motor aynı anda yalnızca birini açar — ama
+  /// soru bir olay değil, cevabı doğru ya da yanlış olan ayrı bir karar.
+  final String? pendingReviewId;
+
+  /// Daha önce sorulmuş kod incelemesi soruları.
+  ///
+  /// Havuz tükenene kadar aynı soru iki kez gelmiyor; tükenince baştan
+  /// başlıyor (bkz. `GameEngine.rollCodeReview`).
+  final List<String> seenReviewIds;
+
+  /// Doğru cevaplanan kod incelemesi sayısı. Skor kartında görünür.
+  final int correctReviews;
+
+  /// Yanlış cevaplanan kod incelemesi sayısı.
+  final int wrongReviews;
+
+  /// Planlanmış takip soruları: soru kimliği → geleceği hafta.
+  ///
+  /// Bir cevabın sonucu olarak doluyor (bkz. [CodeOption.followUpId]).
+  /// Oyunun en ayırt edici parçası burada yaşıyor: bugün verdiğin doğru
+  /// cevap haftalar sonra bir sorun olarak geri dönüyor.
+  final Map<String, int> scheduledReviews;
+
+  /// Son haftaların değerlemesi, eskiden yeniye.
+  ///
+  /// Tek bir sayı "iyi mi gidiyorum" sorusuna cevap vermiyor: 50.000$
+  /// yükselirken de düşerken de 50.000$. Eğilim çizgisi bu yüzden var ve
+  /// bu yüzden gerçek veriden çiziliyor.
+  ///
+  /// Yalnızca son [valuationHistoryLength] hafta tutuluyor — kayıt
+  /// dosyası bütün oyunun geçmişini taşımak zorunda değil, çizgi de
+  /// o kadarını gösteriyor.
+  final List<int> valuationHistory;
+
+  /// Eğilim çizgisinde tutulan hafta sayısı.
+  static const int valuationHistoryLength = 10;
+
+  /// Bu hafta harcanan eylem puanı.
+  ///
+  /// Harcanan tutuluyor, kalan değil: kadro büyüyünce haftalık puan da
+  /// büyüyor ve kalanı saklasaydık eski kayıtlarda yanlış sayı çıkardı.
+  /// Sıfırdan başlayan bir sayaç her kayıtta doğru.
+  final int spentActionPoints;
+
+  /// Üzerinde çalışılan çok haftalı proje; yoksa `null`.
+  ///
+  /// Aynı anda yalnızca bir tane olabiliyor. Üçünü birden açabilseydin
+  /// seçim yapmazdın, sadece sıraya dizerdin — ve projenin bütün
+  /// amacı seçim yaptırmak.
+  final ActiveProject? activeProject;
+
+  /// Bitirilen projeler.
+  final List<String> completedProjectIds;
+
+  /// Teklif edilip geri çevrilen projeler.
+  ///
+  /// Bir daha teklif edilmiyorlar: "hayır" da bir karar, oyun onu
+  /// her hafta yeniden sormuyor.
+  final List<String> declinedProjectIds;
+
+  /// Bir proje açık mı?
+  bool get hasActiveProject => activeProject != null;
+
+  /// Oyuncunun önünde duran hikâye anı; yoksa `null`.
+  final String? pendingBeatId;
+
+  /// Oynanmış hikâye anları.
+  ///
+  /// Hiçbir sahne iki kez oynamıyor: ikinci kez görülen bir sahne
+  /// hikâye değil, hata hissi veriyor.
+  final List<String> seenBeatIds;
+
+  /// Karar bekleyen bir hikâye anı var mı?
+  bool get hasPendingBeat => pendingBeatId != null;
+
+  /// Bir haftada harcanabilecek toplam eylem puanı.
+  ///
+  /// Kadro büyüdükçe artıyor ama [maxActionPoints] ile sınırlı: aksi
+  /// hâlde büyük ekip haftayı tek oturuşta tüketirdi ve kararın ağırlığı
+  /// kaybolurdu.
+  int get weeklyActionPoints => (baseActionPoints + team.length ~/ 2).clamp(
+    baseActionPoints,
+    maxActionPoints,
+  );
+
+  /// Bu hafta kalan eylem puanı.
+  int get actionPoints =>
+      (weeklyActionPoints - spentActionPoints).clamp(0, weeklyActionPoints);
+
+  /// Bu hafta hâlâ bir şey yapılabilir mi?
+  bool get hasActionPoints => actionPoints > 0;
+
+  /// Tek başınayken haftalık puan.
+  static const int baseActionPoints = 2;
+
+  /// Kadro ne kadar büyürse büyüsün haftalık puanın tavanı.
+  static const int maxActionPoints = 4;
+
   // --- Türetilmiş değerler ----------------------------------------------
 
   /// Ekibin toplam haftalık maaş yükü ($).
@@ -315,6 +437,16 @@ class GameState {
 
   /// Karar verilmesi beklenen bir olay kartı var mı?
   bool get hasPendingEvent => pendingEventId != null;
+
+  /// Cevap bekleyen bir kod incelemesi var mı?
+  bool get hasPendingReview => pendingReviewId != null;
+
+  /// Cevaplanmış toplam kod incelemesi sayısı.
+  int get answeredReviews => correctReviews + wrongReviews;
+
+  /// Kod incelemelerindeki isabet oranı (0-100). Hiç cevaplanmadıysa 0.
+  int get reviewAccuracy =>
+      answeredReviews == 0 ? 0 : (correctReviews * 100) ~/ answeredReviews;
 
   /// Verilen hikâye işareti bırakılmış mı?
   bool hasFlag(String flag) => storyFlags.contains(flag);
@@ -395,6 +527,21 @@ class GameState {
     List<String>? storyFlags,
     Map<String, int>? scheduledEvents,
     List<String>? seenChapterIds,
+    String? pendingReviewId,
+    bool clearPendingReview = false,
+    List<String>? seenReviewIds,
+    int? correctReviews,
+    int? wrongReviews,
+    Map<String, int>? scheduledReviews,
+    List<int>? valuationHistory,
+    int? spentActionPoints,
+    ActiveProject? activeProject,
+    bool clearActiveProject = false,
+    List<String>? completedProjectIds,
+    List<String>? declinedProjectIds,
+    String? pendingBeatId,
+    bool clearPendingBeat = false,
+    List<String>? seenBeatIds,
   }) => GameState(
     week: week ?? this.week,
     budget: budget ?? this.budget,
@@ -423,6 +570,24 @@ class GameState {
     storyFlags: storyFlags ?? this.storyFlags,
     scheduledEvents: scheduledEvents ?? this.scheduledEvents,
     seenChapterIds: seenChapterIds ?? this.seenChapterIds,
+    pendingReviewId: clearPendingReview
+        ? null
+        : (pendingReviewId ?? this.pendingReviewId),
+    seenReviewIds: seenReviewIds ?? this.seenReviewIds,
+    correctReviews: correctReviews ?? this.correctReviews,
+    wrongReviews: wrongReviews ?? this.wrongReviews,
+    scheduledReviews: scheduledReviews ?? this.scheduledReviews,
+    valuationHistory: valuationHistory ?? this.valuationHistory,
+    spentActionPoints: spentActionPoints ?? this.spentActionPoints,
+    activeProject: clearActiveProject
+        ? null
+        : (activeProject ?? this.activeProject),
+    completedProjectIds: completedProjectIds ?? this.completedProjectIds,
+    declinedProjectIds: declinedProjectIds ?? this.declinedProjectIds,
+    pendingBeatId: clearPendingBeat
+        ? null
+        : (pendingBeatId ?? this.pendingBeatId),
+    seenBeatIds: seenBeatIds ?? this.seenBeatIds,
   );
 
   Map<String, dynamic> toJson() => {
@@ -452,6 +617,18 @@ class GameState {
     'storyFlags': storyFlags,
     'scheduledEvents': scheduledEvents,
     'seenChapterIds': seenChapterIds,
+    'pendingReviewId': pendingReviewId,
+    'seenReviewIds': seenReviewIds,
+    'correctReviews': correctReviews,
+    'wrongReviews': wrongReviews,
+    'scheduledReviews': scheduledReviews,
+    'valuationHistory': valuationHistory,
+    'spentActionPoints': spentActionPoints,
+    'activeProject': activeProject?.toJson(),
+    'completedProjectIds': completedProjectIds,
+    'declinedProjectIds': declinedProjectIds,
+    'pendingBeatId': pendingBeatId,
+    'seenBeatIds': seenBeatIds,
   };
 
   factory GameState.fromJson(Map<String, dynamic> json) {
@@ -463,6 +640,9 @@ class GameState {
     final rawScheduled = json['scheduledEvents'];
     final rawChapters = json['seenChapterIds'];
     final rawCandidates = json['candidates'];
+    final rawReviews = json['seenReviewIds'];
+    final rawScheduledReviews = json['scheduledReviews'];
+    final rawValuationHistory = json['valuationHistory'];
     return GameState(
       week: readInt(json['week'], fallback: 1),
       budget: readInt(json['budget'], fallback: initialBudget),
@@ -535,12 +715,56 @@ class GameState {
       seenChapterIds: rawChapters is List
           ? rawChapters.whereType<String>().toList(growable: false)
           : const [],
+      pendingReviewId: json['pendingReviewId'] as String?,
+      seenReviewIds: rawReviews is List
+          ? rawReviews.whereType<String>().toList(growable: false)
+          : const [],
+      correctReviews: readInt(json['correctReviews']),
+      wrongReviews: readInt(json['wrongReviews']),
+      scheduledReviews: rawScheduledReviews is Map
+          ? {
+              for (final entry in rawScheduledReviews.entries)
+                if (entry.key is String) '${entry.key}': readInt(entry.value),
+            }
+          : const {},
+      valuationHistory: rawValuationHistory is List
+          ? rawValuationHistory
+                .whereType<num>()
+                .map((n) => n.toInt())
+                .toList(growable: false)
+          : const [],
+      // Eksikse sıfır: eski kayıtlar haftaya dolu puanla başlıyor.
+      spentActionPoints: readInt(json['spentActionPoints']),
+      activeProject: ActiveProject.fromJson(
+        json['activeProject'] is Map
+            ? Map<String, dynamic>.from(json['activeProject'] as Map)
+            : null,
+      ),
+      completedProjectIds: json['completedProjectIds'] is List
+          ? (json['completedProjectIds'] as List).whereType<String>().toList(
+              growable: false,
+            )
+          : const [],
+      pendingBeatId: json['pendingBeatId'] as String?,
+      seenBeatIds: json['seenBeatIds'] is List
+          ? (json['seenBeatIds'] as List).whereType<String>().toList(
+              growable: false,
+            )
+          : const [],
+      declinedProjectIds: json['declinedProjectIds'] is List
+          ? (json['declinedProjectIds'] as List).whereType<String>().toList(
+              growable: false,
+            )
+          : const [],
     );
   }
 
   @override
   bool operator ==(Object other) =>
       other is GameState &&
+      other.pendingReviewId == pendingReviewId &&
+      other.correctReviews == correctReviews &&
+      other.wrongReviews == wrongReviews &&
       other.week == week &&
       other.budget == budget &&
       other.valuation == valuation &&
@@ -565,12 +789,31 @@ class GameState {
       other.lastActionId == lastActionId &&
       other.actionStreak == actionStreak &&
       listEquals(other.seenChapterIds, seenChapterIds) &&
-      _mapEquals(other.scheduledEvents, scheduledEvents);
+      _mapEquals(other.scheduledEvents, scheduledEvents) &&
+      // Kod incelemesi alanları: `hashCode` bunları zaten sayıyordu,
+      // `==` saymıyordu. İkisinin ayrışması hem Set/Map davranışını
+      // bozuyor hem de yalnızca bekleyen soru değiştiğinde ekranın
+      // yeniden çizilmemesine yol açıyordu.
+      other.pendingReviewId == pendingReviewId &&
+      other.correctReviews == correctReviews &&
+      other.wrongReviews == wrongReviews &&
+      listEquals(other.seenReviewIds, seenReviewIds) &&
+      _mapEquals(other.scheduledReviews, scheduledReviews) &&
+      listEquals(other.valuationHistory, valuationHistory) &&
+      other.spentActionPoints == spentActionPoints &&
+      other.activeProject == activeProject &&
+      listEquals(other.completedProjectIds, completedProjectIds) &&
+      listEquals(other.declinedProjectIds, declinedProjectIds) &&
+      other.pendingBeatId == pendingBeatId &&
+      listEquals(other.seenBeatIds, seenBeatIds);
 
   @override
   // Object.hash en fazla 20 argüman alıyor; durum alanları bunu
   // geçtiği için liste alan hashAll kullanılıyor.
   int get hashCode => Object.hashAll([
+    pendingReviewId,
+    correctReviews,
+    wrongReviews,
     week,
     budget,
     valuation,
@@ -596,6 +839,15 @@ class GameState {
     actionStreak,
     listHash(seenChapterIds),
     listHash(scheduledEvents.keys.toList()..sort()),
+    listHash(seenReviewIds),
+    listHash(scheduledReviews.keys.toList()..sort()),
+    listHash(valuationHistory),
+    spentActionPoints,
+    activeProject,
+    listHash(completedProjectIds),
+    listHash(declinedProjectIds),
+    pendingBeatId,
+    listHash(seenBeatIds),
   ]);
 
   @override

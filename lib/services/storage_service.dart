@@ -56,6 +56,17 @@ abstract interface class StorageService {
   /// Dil seçimini kaydeder.
   Future<void> setLanguage(AppLanguage language);
 
+  /// Seçili temanın kimliği.
+  ///
+  /// Paletin kendisi değil kimliği tutuluyor: bu katman saf Dart, tema ise
+  /// Flutter renklerine bağlı. Kimliği palete çevirmek arayüzün işi
+  /// (`AppPalette.fromId`), böylece oyun mantığı `dart test` ile
+  /// çalıştırılabilir kalıyor.
+  String get themePaletteId;
+
+  /// Tema seçimini kaydeder.
+  Future<void> setThemePaletteId(String id);
+
   /// Kaynakları kapatır.
   Future<void> close();
 }
@@ -81,6 +92,12 @@ abstract final class StorageKeys {
 
   /// Oyuncunun CTO profilinin JSON'u.
   static const String ctoProfile = 'ctoProfile';
+
+  /// Seçili temanın kimliği (String).
+  static const String themePalette = 'themePalette';
+
+  /// Hiç seçim yapılmamışken kullanılacak tema.
+  static const String defaultThemePaletteId = 'lightOffice';
 }
 
 /// Bellekte tutan, kalıcı olmayan uygulama.
@@ -94,17 +111,20 @@ class InMemoryStorageService implements StorageService {
     bool onboardingCompleted = false,
     AppLanguage language = AppLanguage.fallback,
     CtoProfile ctoProfile = CtoProfile.initial,
+    String themePaletteId = StorageKeys.defaultThemePaletteId,
   }) : _gameState = gameState,
        _records = [...?records],
        _onboardingCompleted = onboardingCompleted,
        _language = language,
-       _ctoProfile = ctoProfile;
+       _ctoProfile = ctoProfile,
+       _themePaletteId = themePaletteId;
 
   GameState? _gameState;
   final List<GameRecord> _records;
   bool _onboardingCompleted;
   AppLanguage _language;
   CtoProfile _ctoProfile;
+  String _themePaletteId;
 
   /// Kaç kez kayıt yazıldığı. Otomatik kaydın gerçekten çalıştığını
   /// doğrulamak için testlerde kullanılır.
@@ -162,6 +182,14 @@ class InMemoryStorageService implements StorageService {
   @override
   Future<void> setLanguage(AppLanguage language) async {
     _language = language;
+  }
+
+  @override
+  String get themePaletteId => _themePaletteId;
+
+  @override
+  Future<void> setThemePaletteId(String id) async {
+    _themePaletteId = id;
   }
 
   @override

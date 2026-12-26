@@ -26,7 +26,28 @@ abstract final class AppDimens {
   static const double gapXl = 32;
 
   /// Kart köşe yarıçapı.
-  static const double radiusCard = 16;
+  static const double radiusCard = 18;
+
+  /// Öne çıkan kartın yarıçapı (değerleme paneli).
+  ///
+  /// Sıradan karttan belirgin biçimde yuvarlak: hiyerarşiyi gölge tek
+  /// başına taşımıyor, köşe de taşıyor.
+  static const double radiusHero = 22;
+
+  /// Hap biçimli yüzeyler: birincil düğmeler, seçili alt sekme.
+  static const double radiusPill = 15;
+
+  /// Küçük rozetler (yüzde değişimi, hedef sayacı).
+  static const double radiusChip = 8;
+
+  /// Kahraman bandın yüksekliği.
+  ///
+  /// Ofis çizimi ve selamlama bu bandı paylaşıyor; çizim bandın altına
+  /// yaslı, selamlama üstüne biniyor.
+  static const double heroHeight = 304;
+
+  /// Kahraman bandın altındaki kartın bandın içine ne kadar bindiği.
+  static const double heroOverlap = 30;
 
   /// Buton köşe yarıçapı.
   static const double radiusButton = 10;

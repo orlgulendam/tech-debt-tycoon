@@ -34,6 +34,33 @@ class _GlossaryScreenState extends ConsumerState<GlossaryScreen> {
     super.dispose();
   }
 
+  /// Alıştırma akışı: soruları karışık sırayla, arka arkaya sorar.
+  ///
+  /// Oyun durumuna dokunmuyor ([CodeReviewSheet.practice]). Oyuncu
+  /// "Bitir" derse döngü kırılıyor, "Sıradaki" derse bir sonraki soru
+  /// açılıyor. Havuz bitince de kendiliğinden kapanıyor.
+  Future<void> _startPractice() async {
+    final sorular = [...ref.read(contentProvider).codeReviews]..shuffle();
+
+    for (final soru in sorular) {
+      if (!mounted) return;
+
+      var devam = false;
+      await showCodeReviewSheet(
+        context,
+        soru,
+        practice: true,
+        onNext: () {
+          devam = true;
+          Navigator.of(context).pop();
+        },
+      );
+
+      // Oyuncu "Sıradaki" demediyse (kapattı ya da "Bitir" dedi) çık.
+      if (!devam) return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(stringsProvider);
@@ -92,6 +119,20 @@ class _GlossaryScreenState extends ConsumerState<GlossaryScreen> {
             ],
           ),
         ),
+
+        // Desen alıştırması: bütün sorular her an erişilebilir olsun diye.
+        // Yalnızca filtre yokken görünüyor — arama sonuçlarının arasına
+        // girip "bu da mı sonuç" izlenimi vermesin.
+        if (_query.isEmpty && _category == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimens.screenPadding,
+              AppDimens.gapSm,
+              AppDimens.screenPadding,
+              0,
+            ),
+            child: _PracticeCard(onTap: _startPractice),
+          ),
 
         Expanded(
           child: terms.isEmpty
@@ -232,12 +273,79 @@ class _TermTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right,
                 color: AppColors.textMuted,
                 size: AppDimens.iconMd,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sözlükteki desen alıştırması girişi.
+class _PracticeCard extends ConsumerWidget {
+  const _PracticeCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(stringsProvider);
+    final textTheme = Theme.of(context).textTheme;
+    final soruSayisi = ref.watch(contentProvider).codeReviews.length;
+
+    return PopIn(
+      child: Card(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimens.radiusCard),
+          side: BorderSide(color: AppColors.accent.withValues(alpha: 0.6)),
+        ),
+        child: InkWell(
+          onTap: () {
+            ref.read(hapticsProvider).selection();
+            onTap();
+          },
+          borderRadius: BorderRadius.circular(AppDimens.radiusCard),
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimens.cardPadding),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.code,
+                  color: AppColors.accent,
+                  size: AppDimens.iconMd,
+                ),
+                const SizedBox(width: AppDimens.gapSm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${strings[StringKey.reviewPracticeTitle]} '
+                        '($soruSayisi)',
+                        style: textTheme.titleSmall?.copyWith(
+                          color: AppColors.accent,
+                        ),
+                      ),
+                      const SizedBox(height: AppDimens.gapXs),
+                      Text(
+                        strings[StringKey.reviewPracticeBody],
+                        style: textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right,
+                  color: AppColors.textMuted,
+                  size: AppDimens.iconMd,
+                ),
+              ],
+            ),
           ),
         ),
       ),

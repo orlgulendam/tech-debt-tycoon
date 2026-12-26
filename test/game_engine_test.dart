@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:test/test.dart';
 
 import 'package:tech_debt_tycoon/data/game_content.dart';
+import 'package:tech_debt_tycoon/data/story_beats.dart';
 import 'package:tech_debt_tycoon/data/game_balance.dart';
 import 'package:tech_debt_tycoon/models/models.dart';
 import 'package:tech_debt_tycoon/services/game_engine.dart';
@@ -425,6 +426,60 @@ void main() {
       expect(state.weeklyRevenue, revenueAfterHire);
     });
 
+    test('her sprint değerleme eğilimine bir nokta ekler', () {
+      var state = GameState.newGame();
+      expect(state.valuationHistory, isEmpty, reason: 'oyun geçmişsiz başlar');
+
+      state = GameEngine.playSprint(
+        state,
+        kRefactorAction,
+        random: noEvents,
+      ).state;
+      expect(state.valuationHistory, hasLength(1));
+      expect(
+        state.valuationHistory.last,
+        state.valuation,
+        reason: 'son nokta o haftanın değerlemesi olmalı',
+      );
+
+      state = GameEngine.playSprint(
+        state,
+        kRefactorAction,
+        random: noEvents,
+      ).state;
+      expect(state.valuationHistory, hasLength(2));
+      expect(state.valuationHistory.last, state.valuation);
+    });
+
+    test('değerleme eğilimi son on haftayla sınırlı', () {
+      // Kayıt dosyası bütün oyunun geçmişini taşımamalı; çizgi de
+      // o kadarını gösteriyor. Sprint oynamak yerine doğrudan ekleyiciyi
+      // çağırıyoruz: uzun oyunda kazanma/kaybetme araya girerdi.
+      var state = GameState.newGame();
+      for (var i = 1; i <= GameState.valuationHistoryLength + 6; i++) {
+        state = state.copyWith(valuation: i * 1000);
+        state = state.copyWith(
+          valuationHistory: GameEngine.pushValuation(state),
+        );
+      }
+
+      expect(
+        state.valuationHistory,
+        hasLength(GameState.valuationHistoryLength),
+        reason: 'liste sınırı aşmamalı',
+      );
+      expect(
+        state.valuationHistory.last,
+        state.valuation,
+        reason: 'en yeni nokta sonda durmalı',
+      );
+      expect(
+        state.valuationHistory.first,
+        7000,
+        reason: 'taşan noktalar baştan düşmeli',
+      );
+    });
+
     test('işe alım aksiyonunda aday verilmezse hata atar', () {
       expect(
         () => GameEngine.playSprint(
@@ -489,6 +544,110 @@ void main() {
       );
       expect(result.state.status, GameStatus.lost);
       expect(result.state.lossReason, LossReason.bankruptcy);
+    });
+  });
+
+  group('haftalık eylem puanı', () {
+    test('aksiyon haftayı ilerletmiyor', () {
+      // Oyunun en büyük sorunu buydu: bir dokunuş bir haftaydı.
+      final state = GameState.newGame();
+      final sonuc = GameEngine.takeAction(state, kShipFeatureAction);
+
+      expect(sonuc.state.week, state.week, reason: 'hafta yerinde kalmalı');
+      expect(
+        sonuc.state.valuation,
+        greaterThan(state.valuation),
+        reason: 'ama aksiyonun etkisi hemen uygulanmalı',
+      );
+    });
+
+    test('aksiyon maliyeti kadar puan yiyor', () {
+      var state = GameState.newGame();
+      expect(state.actionPoints, GameState.baseActionPoints);
+
+      state = GameEngine.takeAction(state, kShipFeatureAction).state;
+      expect(state.actionPoints, GameState.baseActionPoints - 1);
+
+      // Refactor sprinti haftanın tamamını yiyor.
+      state = GameState.newGame();
+      state = GameEngine.takeAction(state, kRefactorAction).state;
+      expect(state.actionPoints, GameState.baseActionPoints - 2);
+    });
+
+    test('puan yetmezse aksiyon oynanmıyor', () {
+      var state = GameState.newGame();
+      state = GameEngine.takeAction(state, kShipFeatureAction).state;
+      state = GameEngine.takeAction(state, kCleanCodeAction).state;
+
+      expect(state.actionPoints, 0);
+      expect(
+        () => GameEngine.takeAction(state, kCleanCodeAction),
+        throwsStateError,
+      );
+    });
+
+    test('iki puanlık aksiyon tek puanla oynanamıyor', () {
+      var state = GameState.newGame();
+      state = GameEngine.takeAction(state, kShipFeatureAction).state;
+
+      expect(state.actionPoints, 1);
+      expect(
+        () => GameEngine.takeAction(state, kRefactorAction),
+        throwsStateError,
+        reason: 'bir puanla iki puanlık sprint alınamaz',
+      );
+    });
+
+    test('hafta kapanınca puan yenileniyor', () {
+      var state = GameState.newGame();
+      state = GameEngine.takeAction(state, kRefactorAction).state;
+      expect(state.actionPoints, 0);
+
+      state = GameEngine.endWeek(state, random: noEvents).state;
+
+      expect(state.week, 2);
+      expect(state.actionPoints, state.weeklyActionPoints);
+    });
+
+    test('hafta aksiyonsuz da kapanabiliyor', () {
+      // Beklemek de bir hamle: puanını harcamadan haftayı geçirmek
+      // bazen doğru olan.
+      final state = GameState.newGame();
+      final sonuc = GameEngine.endWeek(state, random: noEvents);
+
+      expect(sonuc.state.week, 2);
+      expect(sonuc.action, isNull);
+      expect(
+        sonuc.revenueCollected,
+        greaterThan(0),
+        reason: 'gelir yine de toplanmalı',
+      );
+    });
+
+    test('kadro büyüdükçe haftalık puan artıyor, ama tavanı var', () {
+      final tekBasina = GameState.newGame();
+      expect(tekBasina.weeklyActionPoints, GameState.baseActionPoints);
+
+      final kalabalik = tekBasina.copyWith(
+        team: [for (var i = 0; i < 12; i++) kSeniorHire.copyWith(id: 'e$i')],
+      );
+      expect(
+        kalabalik.weeklyActionPoints,
+        GameState.maxActionPoints,
+        reason: 'büyük ekip haftayı tek oturuşta tüketmemeli',
+      );
+    });
+
+    test('bir haftada iki farklı aksiyon oynanabiliyor', () {
+      // Asıl kazanım bu: hafta artık bir seçim alanı.
+      var state = GameState.newGame();
+      final ilk = GameEngine.takeAction(state, kShipFeatureAction);
+      state = ilk.state;
+      final ikinci = GameEngine.takeAction(state, kCleanCodeAction);
+
+      expect(ikinci.state.week, 1, reason: 'ikisi de aynı haftada');
+      expect(ikinci.state.actionCount(kShipFeatureAction.id), 1);
+      expect(ikinci.state.actionCount(kCleanCodeAction.id), 1);
     });
   });
 
@@ -921,8 +1080,12 @@ void main() {
       for (var i = 0; i < times && state.isPlaying; i++) {
         state = GameEngine.playSprint(state, action, random: Random(3)).state;
         // Bekleyen kart sonraki sprint'i engelliyor; seriyi ölçmek için
-        // temizliyoruz.
-        state = state.copyWith(clearPendingEvent: true);
+        // temizliyoruz. Olay kartı da kod incelemesi de engelliyor.
+        state = state.copyWith(
+          clearPendingEvent: true,
+          clearPendingReview: true,
+          clearPendingBeat: true,
+        );
       }
       return state;
     }
@@ -1084,11 +1247,16 @@ void main() {
       final seen = <int>{};
 
       for (var i = 0; i < 40 && state.isPlaying; i++) {
-        state = GameEngine.playSprint(
-          state,
-          i.isEven ? kShipFeatureAction : kCleanCodeAction,
-          random: noEvents,
-        ).state.copyWith(clearPendingEvent: true);
+        state =
+            GameEngine.playSprint(
+              state,
+              i.isEven ? kShipFeatureAction : kCleanCodeAction,
+              random: noEvents,
+            ).state.copyWith(
+              clearPendingEvent: true,
+              clearPendingReview: true,
+              clearPendingBeat: true,
+            );
         seen.add(state.teamMorale);
       }
 
@@ -1209,9 +1377,16 @@ void main() {
       // bedeli var. Temiz kod ucuz ve risksiz; yine de yetmemeli.
       var state = GameState.newGame();
       for (var i = 0; i < 60 && state.isPlaying; i++) {
-        if (state.hasPendingEvent) {
-          // Olayları yok say: bekleyen kart sprint'i engelliyor.
-          state = state.copyWith(clearPendingEvent: true);
+        if (state.hasPendingEvent ||
+            state.hasPendingReview ||
+            state.hasPendingBeat) {
+          // Kartları ve hikâye sahnelerini yok say: bekleyen her şey
+          // sprint'i engelliyor ve burada ölçtüğümüz şey zaman baskısı.
+          state = state.copyWith(
+            clearPendingEvent: true,
+            clearPendingReview: true,
+            clearPendingBeat: true,
+          );
           continue;
         }
         state = GameEngine.playSprint(
@@ -1237,6 +1412,31 @@ void main() {
           final card = eventCardById(state.pendingEventId!)!;
           final choice = card.choices[random.nextInt(card.choices.length)];
           state = GameEngine.resolveEvent(state, card, choice).state;
+          continue;
+        }
+
+        if (state.hasPendingReview) {
+          // Bu dal eskiden yoktu: inceleme kartı hiç çıkmıyordu çünkü
+          // rastgele akış başka yere düşüyordu. Hikâye sahneleri akışı
+          // kaydırınca ortaya çıktı.
+          final card = codeReviewById(state.pendingReviewId!)!;
+          state = GameEngine.resolveCodeReview(
+            state,
+            card,
+            card.options[random.nextInt(card.options.length)],
+          ).state;
+          continue;
+        }
+
+        if (state.hasPendingBeat) {
+          final beat = storyBeatById(state.pendingBeatId!)!;
+          state = GameEngine.resolveStoryBeat(
+            state,
+            beat,
+            choice: beat.choices.isEmpty
+                ? null
+                : beat.choices[random.nextInt(beat.choices.length)],
+          ).state;
           continue;
         }
 
@@ -1284,8 +1484,12 @@ void main() {
         ).state;
         // Üçüncü haftada temiz kod yankısı planlanıyor ve planlı olaylar
         // rastgele çekilişi atlıyor; ölçmek istediğimiz borç birikimi
-        // için kartı kenara koyuyoruz.
-        state = state.copyWith(clearPendingEvent: true);
+        // için kartı kenara koyuyoruz. Hikâye sahnesi de aynı sebeple.
+        state = state.copyWith(
+          clearPendingEvent: true,
+          clearPendingReview: true,
+          clearPendingBeat: true,
+        );
       }
       expect(state.techDebt, greaterThan(startDebt));
     });

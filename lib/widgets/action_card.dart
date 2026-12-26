@@ -16,7 +16,7 @@ class ActionCard extends StatelessWidget {
     required this.action,
     required this.onTap,
     super.key,
-    this.cost,
+    this.actionPointCost,
     this.lockedReason,
     this.highlighted = false,
     this.onLockedTap,
@@ -29,8 +29,12 @@ class ActionCard extends StatelessWidget {
   /// Karta dokunulduğunda. Kart kilitliyse çağrılmaz.
   final VoidCallback onTap;
 
-  /// Tek seferlik nakit maliyeti (pozitif, `0` ise gösterilmez).
-  final int? cost;
+  /// Bu aksiyonun yediği eylem puanı.
+  ///
+  /// Haftanın bütçesi burada görünüyor: iki puanla iki küçük iş mi
+  /// yaparsın, yoksa birini mi? Maliyeti kartta görmeden bu karar
+  /// verilemiyordu.
+  final int? actionPointCost;
 
   /// Doluysa kart kilitlidir ve bu metin gösterilir.
   final String? lockedReason;
@@ -92,6 +96,10 @@ class ActionCard extends StatelessWidget {
                         size: AppDimens.iconSm,
                         color: AppColors.good,
                       ),
+                    if (actionPointCost != null) ...[
+                      const SizedBox(width: AppDimens.gapSm),
+                      _PointCost(count: actionPointCost!, dimmed: _locked),
+                    ],
                   ],
                 ),
                 const SizedBox(height: AppDimens.gapSm),
@@ -113,7 +121,7 @@ class ActionCard extends StatelessWidget {
                   const SizedBox(height: AppDimens.gapSm),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.history_toggle_off,
                         size: 13,
                         color: AppColors.warning,
@@ -134,7 +142,7 @@ class ActionCard extends StatelessWidget {
                   const SizedBox(height: AppDimens.gapSm),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.lock_outline,
                         size: 13,
                         color: AppColors.danger,
@@ -156,6 +164,37 @@ class ActionCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Aksiyonun eylem puanı maliyeti — nokta olarak.
+///
+/// Sayı yerine nokta: haftalık bütçe de nokta olarak gösteriliyor
+/// (`week_bar.dart`), ikisi aynı dili konuşunca "iki noktam var, bu kart
+/// iki nokta istiyor" tek bakışta okunuyor.
+class _PointCost extends StatelessWidget {
+  const _PointCost({required this.count, required this.dimmed});
+
+  final int count;
+  final bool dimmed;
+
+  @override
+  Widget build(BuildContext context) {
+    final renk = dimmed ? AppColors.textMuted : AppColors.accent;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < count; i++) ...[
+          if (i > 0) const SizedBox(width: 3),
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: renk, shape: BoxShape.circle),
+          ),
+        ],
+      ],
     );
   }
 }

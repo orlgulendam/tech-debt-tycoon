@@ -35,3 +35,4 @@ export 'surface_card.dart';
 export 'terminal_panel.dart';
 export 'typewriter_text.dart';
 export 'unicorn_progress.dart';
+export 'week_bar.dart';

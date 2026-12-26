@@ -546,6 +546,110 @@ void main() {
     });
   });
 
+  group('haftalık eylem puanı', () {
+    test('aksiyon haftayı ilerletmiyor', () {
+      // Oyunun en büyük sorunu buydu: bir dokunuş bir haftaydı.
+      final state = GameState.newGame();
+      final sonuc = GameEngine.takeAction(state, kShipFeatureAction);
+
+      expect(sonuc.state.week, state.week, reason: 'hafta yerinde kalmalı');
+      expect(
+        sonuc.state.valuation,
+        greaterThan(state.valuation),
+        reason: 'ama aksiyonun etkisi hemen uygulanmalı',
+      );
+    });
+
+    test('aksiyon maliyeti kadar puan yiyor', () {
+      var state = GameState.newGame();
+      expect(state.actionPoints, GameState.baseActionPoints);
+
+      state = GameEngine.takeAction(state, kShipFeatureAction).state;
+      expect(state.actionPoints, GameState.baseActionPoints - 1);
+
+      // Refactor sprinti haftanın tamamını yiyor.
+      state = GameState.newGame();
+      state = GameEngine.takeAction(state, kRefactorAction).state;
+      expect(state.actionPoints, GameState.baseActionPoints - 2);
+    });
+
+    test('puan yetmezse aksiyon oynanmıyor', () {
+      var state = GameState.newGame();
+      state = GameEngine.takeAction(state, kShipFeatureAction).state;
+      state = GameEngine.takeAction(state, kCleanCodeAction).state;
+
+      expect(state.actionPoints, 0);
+      expect(
+        () => GameEngine.takeAction(state, kCleanCodeAction),
+        throwsStateError,
+      );
+    });
+
+    test('iki puanlık aksiyon tek puanla oynanamıyor', () {
+      var state = GameState.newGame();
+      state = GameEngine.takeAction(state, kShipFeatureAction).state;
+
+      expect(state.actionPoints, 1);
+      expect(
+        () => GameEngine.takeAction(state, kRefactorAction),
+        throwsStateError,
+        reason: 'bir puanla iki puanlık sprint alınamaz',
+      );
+    });
+
+    test('hafta kapanınca puan yenileniyor', () {
+      var state = GameState.newGame();
+      state = GameEngine.takeAction(state, kRefactorAction).state;
+      expect(state.actionPoints, 0);
+
+      state = GameEngine.endWeek(state, random: noEvents).state;
+
+      expect(state.week, 2);
+      expect(state.actionPoints, state.weeklyActionPoints);
+    });
+
+    test('hafta aksiyonsuz da kapanabiliyor', () {
+      // Beklemek de bir hamle: puanını harcamadan haftayı geçirmek
+      // bazen doğru olan.
+      final state = GameState.newGame();
+      final sonuc = GameEngine.endWeek(state, random: noEvents);
+
+      expect(sonuc.state.week, 2);
+      expect(sonuc.action, isNull);
+      expect(
+        sonuc.revenueCollected,
+        greaterThan(0),
+        reason: 'gelir yine de toplanmalı',
+      );
+    });
+
+    test('kadro büyüdükçe haftalık puan artıyor, ama tavanı var', () {
+      final tekBasina = GameState.newGame();
+      expect(tekBasina.weeklyActionPoints, GameState.baseActionPoints);
+
+      final kalabalik = tekBasina.copyWith(
+        team: [for (var i = 0; i < 12; i++) kSeniorHire.copyWith(id: 'e$i')],
+      );
+      expect(
+        kalabalik.weeklyActionPoints,
+        GameState.maxActionPoints,
+        reason: 'büyük ekip haftayı tek oturuşta tüketmemeli',
+      );
+    });
+
+    test('bir haftada iki farklı aksiyon oynanabiliyor', () {
+      // Asıl kazanım bu: hafta artık bir seçim alanı.
+      var state = GameState.newGame();
+      final ilk = GameEngine.takeAction(state, kShipFeatureAction);
+      state = ilk.state;
+      final ikinci = GameEngine.takeAction(state, kCleanCodeAction);
+
+      expect(ikinci.state.week, 1, reason: 'ikisi de aynı haftada');
+      expect(ikinci.state.actionCount(kShipFeatureAction.id), 1);
+      expect(ikinci.state.actionCount(kCleanCodeAction.id), 1);
+    });
+  });
+
   group('olay kartı çekilişi', () {
     test('ilk haftalarda olay çıkmaz', () {
       final state = GameState.newGame();

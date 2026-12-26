@@ -68,6 +68,7 @@ class GameState {
     this.wrongReviews = 0,
     this.scheduledReviews = const {},
     this.valuationHistory = const [],
+    this.spentActionPoints = 0,
   });
 
   // --- Oyun dengesi sabitleri -------------------------------------------
@@ -141,11 +142,12 @@ class GameState {
   ///   `correctReviews`, `wrongReviews`.
   /// * 11 — soru zincirleri: `scheduledReviews`.
   /// * 12 — değerleme eğilimi: `valuationHistory`.
+  /// * 13 — haftalık eylem puanı: `spentActionPoints`.
   ///
   /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
   /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
   /// okunur.
-  static const int schemaVersion = 12;
+  static const int schemaVersion = 13;
 
   // --- Durum alanları ----------------------------------------------------
 
@@ -308,6 +310,36 @@ class GameState {
   /// Eğilim çizgisinde tutulan hafta sayısı.
   static const int valuationHistoryLength = 10;
 
+  /// Bu hafta harcanan eylem puanı.
+  ///
+  /// Harcanan tutuluyor, kalan değil: kadro büyüyünce haftalık puan da
+  /// büyüyor ve kalanı saklasaydık eski kayıtlarda yanlış sayı çıkardı.
+  /// Sıfırdan başlayan bir sayaç her kayıtta doğru.
+  final int spentActionPoints;
+
+  /// Bir haftada harcanabilecek toplam eylem puanı.
+  ///
+  /// Kadro büyüdükçe artıyor ama [maxActionPoints] ile sınırlı: aksi
+  /// hâlde büyük ekip haftayı tek oturuşta tüketirdi ve kararın ağırlığı
+  /// kaybolurdu.
+  int get weeklyActionPoints => (baseActionPoints + team.length ~/ 2).clamp(
+    baseActionPoints,
+    maxActionPoints,
+  );
+
+  /// Bu hafta kalan eylem puanı.
+  int get actionPoints =>
+      (weeklyActionPoints - spentActionPoints).clamp(0, weeklyActionPoints);
+
+  /// Bu hafta hâlâ bir şey yapılabilir mi?
+  bool get hasActionPoints => actionPoints > 0;
+
+  /// Tek başınayken haftalık puan.
+  static const int baseActionPoints = 2;
+
+  /// Kadro ne kadar büyürse büyüsün haftalık puanın tavanı.
+  static const int maxActionPoints = 4;
+
   // --- Türetilmiş değerler ----------------------------------------------
 
   /// Ekibin toplam haftalık maaş yükü ($).
@@ -462,6 +494,7 @@ class GameState {
     int? wrongReviews,
     Map<String, int>? scheduledReviews,
     List<int>? valuationHistory,
+    int? spentActionPoints,
   }) => GameState(
     week: week ?? this.week,
     budget: budget ?? this.budget,
@@ -498,6 +531,7 @@ class GameState {
     wrongReviews: wrongReviews ?? this.wrongReviews,
     scheduledReviews: scheduledReviews ?? this.scheduledReviews,
     valuationHistory: valuationHistory ?? this.valuationHistory,
+    spentActionPoints: spentActionPoints ?? this.spentActionPoints,
   );
 
   Map<String, dynamic> toJson() => {
@@ -533,6 +567,7 @@ class GameState {
     'wrongReviews': wrongReviews,
     'scheduledReviews': scheduledReviews,
     'valuationHistory': valuationHistory,
+    'spentActionPoints': spentActionPoints,
   };
 
   factory GameState.fromJson(Map<String, dynamic> json) {
@@ -637,6 +672,8 @@ class GameState {
                 .map((n) => n.toInt())
                 .toList(growable: false)
           : const [],
+      // Eksikse sıfır: eski kayıtlar haftaya dolu puanla başlıyor.
+      spentActionPoints: readInt(json['spentActionPoints']),
     );
   }
 
@@ -680,7 +717,8 @@ class GameState {
       other.wrongReviews == wrongReviews &&
       listEquals(other.seenReviewIds, seenReviewIds) &&
       _mapEquals(other.scheduledReviews, scheduledReviews) &&
-      listEquals(other.valuationHistory, valuationHistory);
+      listEquals(other.valuationHistory, valuationHistory) &&
+      other.spentActionPoints == spentActionPoints;
 
   @override
   // Object.hash en fazla 20 argüman alıyor; durum alanları bunu
@@ -717,6 +755,7 @@ class GameState {
     listHash(seenReviewIds),
     listHash(scheduledReviews.keys.toList()..sort()),
     listHash(valuationHistory),
+    spentActionPoints,
   ]);
 
   @override

@@ -38,13 +38,17 @@ class _SprintResultSheetState extends ConsumerState<SprintResultSheet> {
 
     // Gösterilecek satırlar. Boş olanlar hiç eklenmiyor: sıfır dolu bir
     // liste okunmuyor.
+    final action = result.action;
     final rows = <Widget>[
-      _ResultRow(
-        label: strings[StringKey.sprintResultActionLabel],
-        valueText: result.action.name,
-        icon: AppIcons.forId(result.action.iconId),
-        color: AppColors.textPrimary,
-      ),
+      // Hafta aksiyonsuz da kapanabiliyor: puanını harcamadan beklemek
+      // bazen doğru hamle. O zaman bu satır hiç çıkmıyor.
+      if (action != null)
+        _ResultRow(
+          label: strings[StringKey.sprintResultActionLabel],
+          valueText: action.name,
+          icon: AppIcons.forId(action.iconId),
+          color: AppColors.textPrimary,
+        ),
       if (hired != null)
         _ResultRow(
           label: strings.format(StringKey.sprintResultHired, {

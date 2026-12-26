@@ -16,13 +16,15 @@ class SprintResult {
   const SprintResult({
     required this.previousState,
     required this.state,
-    required this.action,
+    this.action,
     required this.actionEffect,
-    required this.teamEffect,
-    required this.debtEffect,
-    required this.revenueCollected,
-    required this.valuationGrowth,
-    required this.rivalGrowth,
+    // Hafta kapanmadan biten oyunlarda bu alanların karşılığı yok:
+    // iflas eden şirket maaş ödemiyor, rakip de artık önemli değil.
+    this.teamEffect = GameEffect.none,
+    this.debtEffect = GameEffect.none,
+    this.revenueCollected = 0,
+    this.valuationGrowth = 0,
+    this.rivalGrowth = 0,
     this.lostCandidates = const [],
     this.promoted = const [],
     this.hiredEmployee,
@@ -37,7 +39,7 @@ class SprintResult {
   final GameState state;
 
   /// Oyuncunun seçtiği aksiyon.
-  final GameAction action;
+  final GameAction? action;
 
   /// Aksiyonun kendi etkisi (işe alımda tek seferlik maliyet).
   final GameEffect actionEffect;
@@ -102,10 +104,23 @@ class SprintResult {
   /// Oyun bu sprint'te bitti mi?
   bool get isGameOver => !state.isPlaying;
 
+  /// Haftası kapanmadan biten bir oyunun sonucu.
+  ///
+  /// Aksiyonun kendisi iflas ya da zafer getirdiyse hafta hiç
+  /// kapanmıyor; geriye yalnızca o aksiyonun anlattığı kadarı kalıyor.
+  factory SprintResult.fromAction(ActionOutcome outcome) => SprintResult(
+    previousState: outcome.previousState,
+    state: outcome.state,
+    action: outcome.action,
+    actionEffect: outcome.actionEffect,
+    hiredEmployee: outcome.hiredEmployee,
+  );
+
   @override
   String toString() =>
       'SprintResult(hafta ${previousState.week} → ${state.week}, '
-      '${action.id}, olay: ${triggeredEvent?.id ?? "yok"})';
+      '${action?.id ?? "aksiyonsuz"}, '
+      'olay: ${triggeredEvent?.id ?? "yok"})';
 }
 
 /// Bir olay kartı seçiminin sonucu.
@@ -178,4 +193,42 @@ class ReviewResolution {
   @override
   String toString() =>
       'ReviewResolution(${card.id} → ${chosen.id}, doğru: $isCorrect)';
+}
+
+/// Tek bir aksiyonun sonucu — hafta kapanmadan önce.
+///
+/// `SprintResult` haftanın tamamını anlatıyor: gelir, maaş, rakip, olay
+/// kartı. Bu ise yalnızca az önce basılan düğmeyi anlatıyor. İkisi
+/// ayrıldı çünkü artık bir haftada birden fazla aksiyon oynanabiliyor ve
+/// oyuncuya "şimdi ne oldu" ile "bu hafta ne oldu" ayrı ayrı gösteriliyor.
+class ActionOutcome {
+  const ActionOutcome({
+    required this.previousState,
+    required this.state,
+    required this.action,
+    required this.actionEffect,
+    this.hiredEmployee,
+  });
+
+  /// Aksiyondan önceki durum.
+  final GameState previousState;
+
+  /// Aksiyondan sonraki durum. Hafta hâlâ aynı hafta.
+  final GameState state;
+
+  /// Oynanan aksiyon.
+  final GameAction action;
+
+  /// Aksiyonun uygulanan etkisi (işe alım maliyeti ve pazarlık dahil).
+  final GameEffect actionEffect;
+
+  /// Bu aksiyonla işe alınan kişi; işe alım değilse `null`.
+  final Employee? hiredEmployee;
+
+  /// Bu aksiyondan sonra haftada kalan eylem puanı.
+  int get remainingActionPoints => state.actionPoints;
+
+  @override
+  String toString() =>
+      'ActionOutcome(${action.id}, kalan: $remainingActionPoints)';
 }

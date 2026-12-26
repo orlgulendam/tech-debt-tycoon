@@ -110,18 +110,21 @@ void main() {
       final h = harness();
       final controller = h.container.read(gameControllerProvider.notifier);
 
-      controller.playSprint(kRefactorAction);
-      expect(h.storage.saveCount, 1);
-
-      controller.playSprint(kCleanCodeAction);
+      // Her hafta iki kayıt: biri aksiyonun kendisi, biri haftanın
+      // kapanışı. Aksiyon da kaydediliyor çünkü oyuncu hafta ortasında
+      // uygulamayı kapatırsa harcadığı puanı geri almamalı.
+      _oynaVeBitir(controller, kRefactorAction);
       expect(h.storage.saveCount, 2);
+
+      _oynaVeBitir(controller, kCleanCodeAction);
+      expect(h.storage.saveCount, 4);
     });
 
     test('kaydedilen durum o anki durumla aynı', () {
       final h = harness();
       final controller = h.container.read(gameControllerProvider.notifier);
 
-      controller.playSprint(kShipFeatureAction);
+      _oynaVeBitir(controller, kShipFeatureAction);
 
       expect(
         h.storage.loadGameState(),
@@ -154,7 +157,7 @@ void main() {
       final h = harness();
       final controller = h.container.read(gameControllerProvider.notifier);
 
-      final result = controller.playSprint(kRefactorAction);
+      final result = _oynaVeBitir(controller, kRefactorAction);
 
       expect(result, isNotNull);
       expect(h.container.read(gameControllerProvider).week, 2);
@@ -165,7 +168,7 @@ void main() {
       final h = harness(saved: GameState.newGame().copyWith(budget: 100));
       final controller = h.container.read(gameControllerProvider.notifier);
 
-      expect(controller.playSprint(kTeamMoraleAction), isNull);
+      expect(_oynaVeBitir(controller, kTeamMoraleAction), isNull);
       expect(h.container.read(gameControllerProvider).week, 1);
       expect(h.storage.saveCount, 0);
     });
@@ -174,7 +177,7 @@ void main() {
       final h = harness();
       final controller = h.container.read(gameControllerProvider.notifier);
 
-      expect(controller.playSprint(kHireAction), isNull);
+      expect(_oynaVeBitir(controller, kHireAction), isNull);
       expect(h.container.read(gameControllerProvider).week, 1);
     });
 
@@ -182,7 +185,7 @@ void main() {
       final h = harness();
       final controller = h.container.read(gameControllerProvider.notifier);
 
-      controller.playSprint(kHireAction, hire: kDevOpsHire);
+      _oynaVeBitir(controller, kHireAction, hire: kDevOpsHire);
 
       final team = h.container.read(gameControllerProvider).team;
       expect(team, hasLength(1));
@@ -198,7 +201,7 @@ void main() {
       );
       final controller = h.container.read(gameControllerProvider.notifier);
 
-      expect(controller.playSprint(kRefactorAction), isNull);
+      expect(_oynaVeBitir(controller, kRefactorAction), isNull);
     });
 
     test('oyun bittikten sonra sprint oynanmaz', () {
@@ -210,7 +213,7 @@ void main() {
       );
       final controller = h.container.read(gameControllerProvider.notifier);
 
-      expect(controller.playSprint(kRefactorAction), isNull);
+      expect(_oynaVeBitir(controller, kRefactorAction), isNull);
     });
   });
 
@@ -368,7 +371,7 @@ void main() {
       );
       final controller = h.container.read(gameControllerProvider.notifier);
 
-      final result = controller.playSprint(kShipFeatureAction);
+      final result = _oynaVeBitir(controller, kShipFeatureAction);
 
       expect(result!.state.status, GameStatus.won);
       final records = h.storage.loadRecords();
@@ -393,7 +396,7 @@ void main() {
       );
       final controller = h.container.read(gameControllerProvider.notifier);
 
-      final result = controller.playSprint(kRefactorAction);
+      final result = _oynaVeBitir(controller, kRefactorAction);
       expect(result, isNotNull);
       expect(result!.state.status, GameStatus.lost);
 
@@ -571,8 +574,8 @@ void main() {
         }
 
         final played =
-            controller.playSprint(kShipFeatureAction) ??
-            controller.playSprint(kRefactorAction);
+            _oynaVeBitir(controller, kShipFeatureAction) ??
+            _oynaVeBitir(controller, kRefactorAction);
         if (played == null) break;
       }
 
@@ -614,7 +617,26 @@ GameRecord _record(
 void _advanceWeek(ProviderContainer container) {
   final controller = container.read(gameControllerProvider.notifier);
   final week = container.read(gameControllerProvider).week;
-  controller.playSprint(week.isEven ? kCleanCodeAction : kRefactorAction);
+  _oynaVeBitir(controller, week.isEven ? kCleanCodeAction : kRefactorAction);
+}
+
+/// Bir aksiyon oynar ve haftayı kapatır.
+///
+/// Aksiyon artık haftayı bitirmiyor: bir eylem puanı harcıyor, hafta
+/// ayrı bir hamleyle kapanıyor. Bu yardımcı ikisini birleştiriyor —
+/// aksiyon reddedilirse hafta da kapanmıyor ve `null` dönüyor, tıpkı
+/// eski tek adımlı akışın davrandığı gibi.
+SprintResult? _oynaVeBitir(
+  GameController controller,
+  GameAction action, {
+  Employee? hire,
+}) {
+  final outcome = controller.takeAction(action, hire: hire);
+  if (outcome == null) return null;
+  // Aksiyonun kendisi oyunu bitirdiyse (iflas ya da zafer) hafta hiç
+  // kapanmıyor; sonuç o aksiyonun anlattığı kadarı.
+  if (!outcome.state.isPlaying) return controller.lastSprint;
+  return controller.endWeek();
 }
 
 /// Testlerde deterministik rastgelelik.

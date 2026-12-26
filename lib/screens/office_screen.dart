@@ -84,6 +84,14 @@ class OfficeScreen extends ConsumerWidget {
                   else if (state.hasPendingReview)
                     const _PendingReviewCard()
                   else ...[
+                    // Haftanın bütçesi ve "bu hafta bitti" hamlesi
+                    // aksiyonların *üstünde*: oyuncu neye ne kadar
+                    // kaldığını, kartlara bakmadan önce görsün.
+                    WeekBar(
+                      state: state,
+                      onEndWeek: () => _onEndWeek(context, ref),
+                    ),
+                    const SizedBox(height: AppDimens.gapLg),
                     SectionLabel(strings[StringKey.officeActionsSectionTitle]),
                     Text(
                       strings[StringKey.officeChooseAction],
@@ -105,6 +113,7 @@ class OfficeScreen extends ConsumerWidget {
                                   hint.suggestedActionId) ==
                               action.id,
                           cost: GameEngine.actionCost(action),
+                          actionPointCost: action.cost,
                           lockedReason: _lockedReason(strings, state, action),
                           echoWarning: _echoWarning(strings, state, action),
                           onTap: () => _onAction(context, ref, action),
@@ -155,6 +164,11 @@ class OfficeScreen extends ConsumerWidget {
     GameState state,
     GameAction action,
   ) {
+    // Eylem puanı bütçeden önce bakılıyor: parası olup vakti olmayan
+    // bir hafta, parası olmayan bir haftadan daha sık yaşanıyor.
+    if (state.actionPoints < action.cost) {
+      return strings[StringKey.officeNotEnoughActionPoints];
+    }
     if (action.requiresHireSelection) return null;
     if (GameEngine.canAfford(state, action)) return null;
     return strings[StringKey.teamInsufficientBudget];
@@ -162,11 +176,13 @@ class OfficeScreen extends ConsumerWidget {
 
   /// Aksiyona dokunulduğunda.
   ///
-  /// Haftanın ritmi: aksiyon → hafta kapanış özeti → (varsa) olay kartı.
-  /// Özet paneli bilinçli olarak araya giriyor; onsuz sayılar sessizce
-  /// değişiyor ve oyuncu neyin neden olduğunu göremiyordu.
+  /// Aksiyon artık haftayı bitirmiyor; bir eylem puanı harcıyor, o
+  /// kadar. Eskiden her dokunuş bir haftaydı ve araya hemen bir kapanış
+  /// paneli giriyordu — oyuncunun önünde seçim yoktu, sıra vardı.
   ///
-  /// İşe alım önce aday seçimi sheet'i açar, sprint'i o oynatır.
+  /// Burada yalnızca aksiyonun *kendi* sonucu var: hedefi bitirdiyse
+  /// sahnesi oynuyor. Gelir, rakip, olay kartı haftanın sonunda geliyor
+  /// ([_onEndWeek]).
   Future<void> _onAction(
     BuildContext context,
     WidgetRef ref,
@@ -175,18 +191,49 @@ class OfficeScreen extends ConsumerWidget {
     final controller = ref.read(gameControllerProvider.notifier);
     final haptics = ref.read(hapticsProvider);
 
-    final SprintResult? result;
+    final ActionOutcome? outcome;
     if (action.requiresHireSelection) {
-      result = await showHireSheet(context);
+      outcome = await showHireSheet(context);
     } else {
       unawaited(haptics.selection());
-      result = controller.playSprint(action);
+      outcome = controller.takeAction(action);
     }
 
+    if (outcome == null || !context.mounted) return;
+
+    // Aksiyonun kendisi oyunu bitirdiyse araya panel sokmuyoruz: sonuç
+    // kartı zaten ekranda belirecek ve bir panel o anı bozar.
+    if (!outcome.state.isPlaying) {
+      unawaited(
+        outcome.state.status == GameStatus.won
+            ? haptics.success()
+            : haptics.warning(),
+      );
+      return;
+    }
+
+    unawaited(haptics.impact());
+    await _showCompletedObjectives(context, ref);
+  }
+
+  /// "Haftayı bitir"e dokunulduğunda.
+  ///
+  /// Haftanın ağırlığı burada: gelir toplanıyor, maaşlar ödeniyor,
+  /// rakip bir adım atıyor ve sürpriz buradan çıkıyor. Oyuncunun
+  /// "tamam, bu hafta bitti" demesi gereken an.
+  ///
+  /// Ritim: kapanış özeti → biten hedefler → yeni bölüm → olay kartı ya
+  /// da kod incelemesi. Özet paneli bilinçli olarak araya giriyor;
+  /// onsuz sayılar sessizce değişiyor ve oyuncu neyin neden olduğunu
+  /// göremiyordu.
+  Future<void> _onEndWeek(BuildContext context, WidgetRef ref) async {
+    final controller = ref.read(gameControllerProvider.notifier);
+    final haptics = ref.read(hapticsProvider);
+
+    unawaited(haptics.selection());
+    final result = controller.endWeek();
     if (result == null || !context.mounted) return;
 
-    // Oyun bittiyse özet panel açmıyoruz: sonuç kartı zaten ekranda
-    // belirecek ve araya bir panel sokmak o anı bozar.
     if (result.isGameOver) {
       unawaited(
         result.state.status == GameStatus.won

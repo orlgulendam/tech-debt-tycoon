@@ -270,8 +270,208 @@ abstract final class GameEngine {
     GameEffect extraEffect = GameEffect.none,
     Random? random,
   }) {
+    final rng = random ?? Random();
+    final taken = takeAction(
+      state,
+      action,
+      hire: hire,
+      extraEffect: extraEffect,
+    );
+    // Aksiyonun kendisi oyunu bitirdiyse hafta kapanmıyor: iflas eden
+    // şirket maaş ödemiyor, rakip de artık önemli değil.
+    if (!taken.state.isPlaying) return SprintResult.fromAction(taken);
+    return endWeek(taken.state, random: rng, opening: taken);
+  }
+
+  /// Bir aksiyonu oynar — haftayı **ilerletmez**.
+  ///
+  /// Eskiden aksiyon ile hafta aynı şeydi: bir butona basmak bir haftayı
+  /// bitiriyordu. Oyuncunun önünde seçim yoktu, sıra vardı; yirmi hafta
+  /// bir dakikada geçiyordu. Artık haftanın bir eylem puanı bütçesi var
+  /// ([GameState.weeklyActionPoints]) ve hafta ancak [endWeek] ile
+  /// kapanıyor. Karar şu: puanı neye harcıyorsun?
+  ///
+  /// Puan yetmezse [StateError] atar — çağıran taraf
+  /// [GameState.actionPoints] ile önceden bakabilir.
+  static ActionOutcome takeAction(
+    GameState state,
+    GameAction action, {
+    Employee? hire,
+    GameEffect extraEffect = GameEffect.none,
+  }) {
+    _requirePlayable(state);
+    if (action.kind == GameActionKind.hire && hire == null) {
+      throw ArgumentError('İşe alım aksiyonu için bir aday verilmeli.');
+    }
+    if (state.actionPoints < action.cost) {
+      throw StateError(
+        'Bu hafta ${state.actionPoints} eylem puanı kaldı, '
+        '${action.name} ${action.cost} istiyor.',
+      );
+    }
+
+    var next = state;
+
+    // 1) Aksiyonun etkisi. İşe alımda aksiyonun kendi efekti boştur; onun
+    //    yerine adayın tek seferlik maliyeti ve (varsa) teklifin ek
+    //    etkisi uygulanır.
+    final actionEffect =
+        (action.kind == GameActionKind.hire
+            ? GameEffect(budgetDelta: -hiringCost(hire!))
+            : action.effect) +
+        extraEffect;
+    next = applyEffect(next, actionEffect);
+
+    // 2) Harcanan puan.
+    next = next.copyWith(
+      spentActionPoints: next.spentActionPoints + action.cost,
+    );
+
+    // 3) Aksiyon sayacı: görevler ve oyun sonu karnesi bunu okuyor.
+    next = next.copyWith(
+      actionCounts: {
+        ...next.actionCounts,
+        action.id: next.actionCount(action.id) + 1,
+      },
+    );
+
+    // 4) Aynı aksiyonun üst üste kaç kez oynandığı.
+    final streak = next.lastActionId == action.id ? next.actionStreak + 1 : 1;
+    next = next.copyWith(lastActionId: action.id, actionStreak: streak);
+
+    // 5) Bu seri bir yankı tetikliyor mu? Tetiklediyse olay ileri bir
+    //    haftaya planlanır; sonucu bu hafta görünmez.
+    final echo = pendingEcho(next);
+    if (echo != null) {
+      next = scheduleEcho(next, echo);
+    }
+
+    // 6) İşe alım: aday ekibe tekil bir kimlikle katılır.
+    Employee? hiredEmployee;
+    if (action.kind == GameActionKind.hire) {
+      hiredEmployee = hire!.copyWith(
+        id: '${hire.id}#w${state.week}',
+        hiredWeek: state.week,
+      );
+      next = next.copyWith(team: [...next.team, hiredEmployee]);
+    }
+
+    // 7) Aksiyon bütçeyi sıfıra indirdiyse oyun burada biter; haftanın
+    //    kapanmasını beklemeye gerek yok.
+    next = evaluateOutcome(next);
+
+    return ActionOutcome(
+      previousState: state,
+      state: next,
+      action: action,
+      actionEffect: actionEffect,
+      hiredEmployee: hiredEmployee,
+    );
+  }
+
+  /// Haftayı kapatır: gelir, maaş, pasif etkiler, rakip ve yeni hafta.
+  ///
+  /// Oyuncunun "bu hafta bitti" demesi gereken an. Eylem puanı burada
+  /// yenileniyor, olay kartı ve kod incelemesi burada çekiliyor: haftanın
+  /// sürprizi haftanın sonunda geliyor, ortasında değil.
+  ///
+  /// [opening] verilirse o haftanın aksiyonu sonuç özetine yazılır;
+  /// verilmezse hafta aksiyonsuz kapanmış demektir (oyuncu puanını
+  /// harcamadan haftayı bitirebilir — bazen doğru hamle budur).
+  static SprintResult endWeek(
+    GameState state, {
+    Random? random,
+    ActionOutcome? opening,
+  }) {
+    _requirePlayable(state);
+
+    final rng = random ?? Random();
+    var next = state;
+
+    // 1) Haftalık nakit akışı. Gelir ve maaşlar o anki kadroya göre:
+    //    hafta içinde işe alınan ilk haftasından itibaren maaş yazar.
+    final revenueCollected = collectableCash(next);
+    next = next.copyWith(budget: next.budget + revenueCollected);
+
+    // 2) Gelirden doğan değerleme büyümesi. Teknik borç ve moral bu
+    //    büyümeyi birlikte ölçekler.
+    final valuationGrowth = weeklyValuationGrowth(next);
+    next = next.copyWith(valuation: next.valuation + valuationGrowth);
+
+    // 3) Ekibin pasif borç/moral etkisi (azalan verimle).
+    final teamPassive = teamEffect(next);
+    next = applyEffect(next, teamPassive);
+
+    // 4) Teknik borcun doğal artışı, yüksek borç cezası ve moralin
+    //    doğal aşınması.
+    final debtEffect = debtPressure(
+      next.techDebt,
+      week: next.week,
+      teamSize: next.team.length,
+    );
+    final decay = GameEffect(moraleDelta: -moraleDecay(next));
+    next = applyEffect(next, debtEffect + decay);
+
+    // 5) Rakip de bir hafta çalıştı.
+    final rivalStep = rivalGrowth(next);
+    next = next.copyWith(rivalValuation: next.rivalValuation + rivalStep);
+
+    // 6) Hafta ilerler ve eylem puanı yenilenir.
+    next = next.copyWith(week: next.week + 1, spentActionPoints: 0);
+
+    // 6a) Haftanın değerlemesi eğilim çizgisine yazılır.
+    //
+    // Hafta ilerledikten *sonra* yazılıyor: çizgi "bu hafta nereye
+    // geldik" sorusunun cevabı, "geçen hafta neredeydik" değil.
+    next = next.copyWith(valuationHistory: pushValuation(next));
+
+    // 6b) Terfiler: hak kazanan junior'lar yükselir.
+    final promotions = applyPromotions(next);
+    next = next.copyWith(team: promotions.team);
+
+    // 7) Aday havuzu: süresi dolanlar gider, boşalan yer dolar.
+    final market = CandidateService.refresh(next, rng);
+    next = next.copyWith(candidates: market.pool);
+
+    // 8) Olay kartı çekilişi.
+    final event = rollEvent(next, rng);
+    CodeReviewCard? review;
+    if (event != null) {
+      next = next.copyWith(pendingEventId: event.id);
+    } else {
+      // 8b) Olay çıkmadıysa kod incelemesi sorusu gelebilir. İkisi aynı
+      // hafta açılmıyor: üst üste iki karar oyuncuyu savuruyor.
+      review = rollCodeReview(next, rng);
+      if (review != null) {
+        next = next.copyWith(pendingReviewId: review.id);
+      }
+    }
+
+    // 9) Kazanma/kaybetme kontrolü.
+    next = evaluateOutcome(next);
+
+    return SprintResult(
+      previousState: opening?.previousState ?? state,
+      state: next,
+      action: opening?.action,
+      actionEffect: opening?.actionEffect ?? GameEffect.none,
+      teamEffect: teamPassive,
+      debtEffect: debtEffect + decay,
+      revenueCollected: revenueCollected,
+      valuationGrowth: valuationGrowth,
+      rivalGrowth: rivalStep,
+      lostCandidates: market.left,
+      promoted: promotions.promoted,
+      hiredEmployee: opening?.hiredEmployee,
+      triggeredEvent: event,
+      triggeredReview: review,
+    );
+  }
+
+  /// Oyun oynanabilir durumda mı? Değilse sebebini söyleyerek atar.
+  static void _requirePlayable(GameState state) {
     if (!state.isPlaying) {
-      throw StateError('Oyun bitmiş durumda sprint oynatılamaz.');
+      throw StateError('Oyun bitmiş durumda hafta oynatılamaz.');
     }
     if (state.hasPendingEvent) {
       throw StateError(
@@ -285,131 +485,6 @@ abstract final class GameEngine {
         'Önce resolveCodeReview çağrılmalı.',
       );
     }
-    if (action.kind == GameActionKind.hire && hire == null) {
-      throw ArgumentError('İşe alım aksiyonu için bir aday verilmeli.');
-    }
-
-    final rng = random ?? Random();
-    var next = state;
-
-    // 1) Aksiyonun etkisi. İşe alımda aksiyonun kendi efekti boştur; onun
-    //    yerine adayın tek seferlik maliyeti bütçeden düşer.
-    // İşe alımda aksiyonun kendi efekti boştur; onun yerine adayın
-    // tek seferlik maliyeti ve (varsa) teklifin ek etkisi uygulanır.
-    final actionEffect =
-        (action.kind == GameActionKind.hire
-            ? GameEffect(budgetDelta: -hiringCost(hire!))
-            : action.effect) +
-        extraEffect;
-    next = applyEffect(next, actionEffect);
-
-    // 1b) Aksiyon sayacı: görevler ve oyun sonu karnesi bunu okuyor.
-    next = next.copyWith(
-      actionCounts: {
-        ...next.actionCounts,
-        action.id: next.actionCount(action.id) + 1,
-      },
-    );
-
-    // 1c) Aynı aksiyonun üst üste kaç kez oynandığı.
-    final streak = next.lastActionId == action.id ? next.actionStreak + 1 : 1;
-    next = next.copyWith(lastActionId: action.id, actionStreak: streak);
-
-    // 1d) Bu seri bir yankı tetikliyor mu? Tetiklediyse olay ileri bir
-    //     haftaya planlanır; sonucu bu hafta görünmez.
-    final echo = pendingEcho(next);
-    if (echo != null) {
-      next = scheduleEcho(next, echo);
-    }
-
-    // 2) İşe alım: aday ekibe tekil bir kimlikle katılır.
-    Employee? hiredEmployee;
-    if (action.kind == GameActionKind.hire) {
-      hiredEmployee = hire!.copyWith(
-        id: '${hire.id}#w${state.week}',
-        hiredWeek: state.week,
-      );
-      next = next.copyWith(team: [...next.team, hiredEmployee]);
-    }
-
-    // 3) Haftalık nakit akışı. Gelir ve maaşlar işe alım sonrası kadroya
-    //    göre hesaplanır: yeni gelen ilk haftasından itibaren maaş yazar.
-    final revenueCollected = collectableCash(next);
-    next = next.copyWith(budget: next.budget + revenueCollected);
-
-    // 4) Gelirden doğan değerleme büyümesi. Teknik borç ve moral bu
-    //    büyümeyi birlikte ölçekler.
-    final valuationGrowth = weeklyValuationGrowth(next);
-    next = next.copyWith(valuation: next.valuation + valuationGrowth);
-
-    // 5) Ekibin pasif borç/moral etkisi (azalan verimle).
-    final teamPassive = teamEffect(next);
-    next = applyEffect(next, teamPassive);
-
-    // 6) Teknik borcun doğal artışı, yüksek borç cezası ve moralin
-    //    doğal aşınması.
-    final debtEffect = debtPressure(
-      next.techDebt,
-      week: next.week,
-      teamSize: next.team.length,
-    );
-    final decay = GameEffect(moraleDelta: -moraleDecay(next));
-    next = applyEffect(next, debtEffect + decay);
-
-    // 7) Rakip de bir hafta çalıştı.
-    final rivalStep = rivalGrowth(next);
-    next = next.copyWith(rivalValuation: next.rivalValuation + rivalStep);
-
-    // 8) Hafta ilerler.
-    next = next.copyWith(week: next.week + 1);
-
-    // 8a) Haftanın değerlemesi eğilim çizgisine yazılır.
-    //
-    // Hafta ilerledikten *sonra* yazılıyor: çizgi "bu hafta nereye
-    // geldik" sorusunun cevabı, "geçen hafta neredeydik" değil.
-    next = next.copyWith(valuationHistory: pushValuation(next));
-
-    // 8b) Terfiler: hak kazanan junior'lar yükselir.
-    final promotions = applyPromotions(next);
-    next = next.copyWith(team: promotions.team);
-
-    // 9) Aday havuzu: süresi dolanlar gider, boşalan yer dolar.
-    final market = CandidateService.refresh(next, rng);
-    next = next.copyWith(candidates: market.pool);
-
-    // 10) Olay kartı çekilişi.
-    final event = rollEvent(next, rng);
-    CodeReviewCard? review;
-    if (event != null) {
-      next = next.copyWith(pendingEventId: event.id);
-    } else {
-      // 10b) Olay çıkmadıysa kod incelemesi sorusu gelebilir. İkisi aynı
-      // hafta açılmıyor: üst üste iki karar oyuncuyu savuruyor.
-      review = rollCodeReview(next, rng);
-      if (review != null) {
-        next = next.copyWith(pendingReviewId: review.id);
-      }
-    }
-
-    // 11) Kazanma/kaybetme kontrolü.
-    next = evaluateOutcome(next);
-
-    return SprintResult(
-      previousState: state,
-      state: next,
-      action: action,
-      actionEffect: actionEffect,
-      teamEffect: teamPassive,
-      debtEffect: debtEffect + decay,
-      revenueCollected: revenueCollected,
-      valuationGrowth: valuationGrowth,
-      rivalGrowth: rivalStep,
-      lostCandidates: market.left,
-      promoted: promotions.promoted,
-      hiredEmployee: hiredEmployee,
-      triggeredEvent: event,
-      triggeredReview: review,
-    );
   }
 
   /// Oyuncunun şu an üzerinde çalıştığı görev.

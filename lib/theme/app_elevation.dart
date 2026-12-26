@@ -15,14 +15,30 @@ import 'app_colors.dart';
 abstract final class AppElevation {
   /// Sıradan kart: listede yan yana duran kutular.
   static List<BoxShadow> get card => [
-    BoxShadow(color: AppColors.palette.shadowNear, blurRadius: 2, offset: const Offset(0, 1)),
-    BoxShadow(color: AppColors.palette.shadowFar, blurRadius: 14, offset: const Offset(0, 5)),
+    BoxShadow(
+      color: AppColors.palette.shadowNear,
+      blurRadius: 2,
+      offset: const Offset(0, 1),
+    ),
+    BoxShadow(
+      color: AppColors.palette.shadowFar,
+      blurRadius: 14,
+      offset: const Offset(0, 5),
+    ),
   ];
 
   /// Öne çıkan kart: değerleme paneli gibi ekranın sahibi olan kutu.
   static List<BoxShadow> get lifted => [
-    BoxShadow(color: AppColors.palette.shadowNear, blurRadius: 2, offset: const Offset(0, 1)),
-    BoxShadow(color: AppColors.palette.shadowFar, blurRadius: 28, offset: const Offset(0, 10)),
+    BoxShadow(
+      color: AppColors.palette.shadowNear,
+      blurRadius: 2,
+      offset: const Offset(0, 1),
+    ),
+    BoxShadow(
+      color: AppColors.palette.shadowFar,
+      blurRadius: 28,
+      offset: const Offset(0, 10),
+    ),
   ];
 
   /// Renkli yüzeyler (birincil düğme, hedef kartı).
@@ -30,7 +46,15 @@ abstract final class AppElevation {
   /// Gölge nötr değil, yüzeyin kendi renginde: mor bir düğmenin altında
   /// gri gölge kirli duruyor, mor gölge ışık gibi duruyor.
   static List<BoxShadow> tinted(Color color) => [
-    BoxShadow(color: color.withValues(alpha: 0.20), blurRadius: 2, offset: const Offset(0, 1)),
-    BoxShadow(color: color.withValues(alpha: 0.28), blurRadius: 18, offset: const Offset(0, 7)),
+    BoxShadow(
+      color: color.withValues(alpha: 0.20),
+      blurRadius: 2,
+      offset: const Offset(0, 1),
+    ),
+    BoxShadow(
+      color: color.withValues(alpha: 0.28),
+      blurRadius: 18,
+      offset: const Offset(0, 7),
+    ),
   ];
 }

@@ -54,7 +54,13 @@ class GameController extends Notifier<GameState> {
   /// UI "bu hafta ne oldu" özetini bundan çizer. Yeni oyunda ya da henüz
   /// sprint oynanmadığında `null`.
   SprintResult? get lastSprint => _lastSprint;
+
+  /// Bu hafta oynanan son aksiyon; hafta kapanınca temizleniyor.
+  ActionOutcome? get lastAction => _lastAction;
   SprintResult? _lastSprint;
+
+  /// Bu hafta oynanan son aksiyon; hafta kapanınca temizleniyor.
+  ActionOutcome? _lastAction;
 
   /// Son çözülen olayın sonucu.
   EventResolution? get lastEventResolution => _lastEventResolution;
@@ -126,13 +132,13 @@ class GameController extends Notifier<GameState> {
     return resolution;
   }
 
-  /// Bir sprint oynar.
+  /// Bir aksiyon oynar — haftayı ilerletmez.
   ///
-  /// [action] işe alım aksiyonuysa [hire] zorunludur. Bütçe yetmiyorsa ya da
-  /// karar bekleyen bir olay varsa hiçbir şey yapmaz ve `null` döner; UI
-  /// bu durumları zaten butonu kilitleyerek engelliyor, ama durum
-  /// yarışlarına karşı sessiz ve güvenli davranıyoruz.
-  SprintResult? playSprint(
+  /// [action] işe alım aksiyonuysa [hire] zorunludur. Bütçe ya da eylem
+  /// puanı yetmiyorsa, karar bekleyen bir olay varsa hiçbir şey yapmaz ve
+  /// `null` döner; UI bu durumları zaten kartı kilitleyerek engelliyor,
+  /// ama durum yarışlarına karşı sessiz ve güvenli davranıyoruz.
+  ActionOutcome? takeAction(
     GameAction action, {
     Employee? hire,
     GameEffect offerBonus = GameEffect.none,
@@ -141,20 +147,49 @@ class GameController extends Notifier<GameState> {
     if (state.hasPendingReview) return null;
     if (action.requiresHireSelection && hire == null) return null;
     if (!GameEngine.canAfford(state, action, hire: hire)) return null;
+    if (state.actionPoints < action.cost) return null;
 
-    final result = GameEngine.playSprint(
+    final outcome = GameEngine.takeAction(
       state,
       action,
       hire: hire,
       extraEffect: offerBonus,
+    );
+
+    _lastAction = outcome;
+    _lastEventResolution = null;
+    _commit(outcome.state);
+
+    // Aksiyonun kendisi oyunu bitirdiyse (iflas ya da zafer) hafta hiç
+    // kapanmıyor; karne burada yazılıyor.
+    if (!outcome.state.isPlaying) {
+      _lastSprint = SprintResult.fromAction(outcome);
+      _archive(outcome.state);
+    }
+
+    return outcome;
+  }
+
+  /// Haftayı kapatır: gelir, maaş, rakip, olay kartı ve yeni hafta.
+  ///
+  /// Eylem puanı harcanmamış olsa bile çağrılabilir — beklemek de bir
+  /// hamle. Karar bekleyen bir kart varsa `null` döner.
+  SprintResult? endWeek() {
+    if (!state.isPlaying || state.hasPendingEvent) return null;
+    if (state.hasPendingReview) return null;
+
+    final result = GameEngine.endWeek(
+      state,
       random: ref.read(randomProvider),
+      opening: _lastAction,
     );
 
     _lastSprint = result;
+    _lastAction = null;
     _lastEventResolution = null;
     _commit(result.state);
 
-    // Oyun bu sprint'te bittiyse geçmişe yaz.
+    // Oyun bu hafta bittiyse geçmişe yaz.
     if (result.isGameOver) _archive(result.state);
 
     return result;
@@ -249,7 +284,7 @@ class GameController extends Notifier<GameState> {
     }
 
     state = state.copyWith(candidates: remaining);
-    playSprint(
+    takeAction(
       kHireAction,
       hire: result.hired,
       offerBonus: _offerBonus(candidate, result),

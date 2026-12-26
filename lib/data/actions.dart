@@ -41,6 +41,9 @@ const GameAction kRefactorAction = GameAction(
   kind: GameActionKind.refactor,
   iconId: 'wrench',
   effect: GameEffect(valuationDelta: 4000, techDebtDelta: -25, moraleDelta: 8),
+  // Haftanın tamamını yiyor: adı üstünde, bu bir sprint. Pahalı olması
+  // "borcu sonra hallederim"i gerçek bir tercihe çeviriyor.
+  cost: 2,
 );
 
 /// 4) Ekip Motivasyonu — bütçe harcar, morali ciddi yükseltir.

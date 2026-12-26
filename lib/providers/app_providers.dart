@@ -117,10 +117,9 @@ class CtoProfileController extends Notifier<CtoProfile> {
 ///
 /// Palet değil kimlik tutuluyor: bu katman saf Dart olduğu için Flutter
 /// renklerini tanımıyor. Kimliği palete `main()` çeviriyor.
-final themePaletteIdProvider =
-    NotifierProvider<ThemePaletteController, String>(
-      ThemePaletteController.new,
-    );
+final themePaletteIdProvider = NotifierProvider<ThemePaletteController, String>(
+  ThemePaletteController.new,
+);
 
 /// Tema seçimini tutan ve kaydeden controller.
 class ThemePaletteController extends Notifier<String> {

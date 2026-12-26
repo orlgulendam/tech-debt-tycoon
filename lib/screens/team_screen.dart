@@ -86,33 +86,26 @@ class TeamScreen extends ConsumerWidget {
 
   /// İşe alım sheet'ini açar.
   ///
-  /// Ofisteki akışın aynısı: işe alım da bir sprint oynatıyor, dolayısıyla
-  /// hafta kapanış özeti ve (varsa) olay kartı burada da gösterilmeli.
+  /// İşe alım artık haftayı bitirmiyor — bir eylem puanı yiyen bir
+  /// aksiyon, o kadar. Hafta kapanış özeti ve olay kartı bu yüzden
+  /// burada yok; onlar "Haftayı bitir" dendiğinde geliyor. Burada
+  /// gösterilen tek şey, işe alımın hemen bitirdiği hedefler.
   Future<void> _openHireSheet(BuildContext context, WidgetRef ref) async {
-    final result = await showHireSheet(context);
-    if (result == null || !context.mounted) return;
+    final outcome = await showHireSheet(context);
+    if (outcome == null || !context.mounted) return;
 
-    if (!result.isGameOver) {
-      await showSprintResultSheet(context, result);
+    // Oyun işe alımın maliyetiyle bittiyse araya panel sokmuyoruz:
+    // sonuç kartı zaten ekranda belirecek.
+    if (!outcome.state.isPlaying) return;
+
+    final controller = ref.read(gameControllerProvider.notifier);
+    for (final objective in controller.justCompletedObjectives) {
       if (!context.mounted) return;
-
-      // İşe alım çoğu zaman bir hedefi bitiriyor; sahnesi burada da
-      // oynasın, ofisten yapılmışçasına.
-      final controller = ref.read(gameControllerProvider.notifier);
-      for (final objective in controller.justCompletedObjectives) {
-        if (!context.mounted) return;
-        await showObjectiveSheet(
-          context,
-          objective,
-          next: controller.currentObjective,
-        );
-      }
-      if (!context.mounted) return;
-    }
-
-    final event = result.triggeredEvent;
-    if (event != null) {
-      await showEventSheet(context, event);
+      await showObjectiveSheet(
+        context,
+        objective,
+        next: controller.currentObjective,
+      );
     }
   }
 }

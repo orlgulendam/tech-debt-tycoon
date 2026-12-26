@@ -89,13 +89,13 @@ class HireSheet extends ConsumerWidget {
     // Sheet'i kapatırken sonucu döndür: çağıran taraf olay kartı
     // çıktıysa onu açacak.
     Navigator.of(context)
-        .pop(ref.read(gameControllerProvider.notifier).lastSprint);
+        .pop(ref.read(gameControllerProvider.notifier).lastAction);
   }
 }
 
 /// İşe alım sayfasını açar.
-Future<SprintResult?> showHireSheet(BuildContext context) {
-  return showAppSheet<SprintResult>(
+Future<ActionOutcome?> showHireSheet(BuildContext context) {
+  return showAppSheet<ActionOutcome>(
     context: context,
     builder: (context) => const HireSheet(),
   );

@@ -90,6 +90,37 @@ void main() {
     }
   }
 
+  /// Yalnızca haftayı kapatır (aksiyon oynamadan).
+  ///
+  /// Düğme ekranda yoksa hiçbir şey yapmıyor. Bu bir kaçamak değil,
+  /// oyunun kuralı: aksiyonun kendisi oyunu bitirdiyse (iflas ya da
+  /// zafer) ya da ekranda karar bekleyen bir kart varsa hafta zaten
+  /// kapanamaz. O durumları test eden testler sonucu kendi doğruluyor.
+  Future<void> bitirHafta(WidgetTester tester) async {
+    final bitir = find.textContaining('Haftayı');
+    if (bitir.evaluate().isEmpty) return;
+    await tester.ensureVisible(bitir.first);
+    await tester.pumpAndSettle();
+    await tester.tap(bitir.first);
+    await tester.pumpAndSettle();
+  }
+
+  /// Bir aksiyon oynar ve haftayı kapatır.
+  ///
+  /// Aksiyon artık haftayı bitirmiyor: bir eylem puanı harcıyor, hafta
+  /// ayrı bir hamleyle kapanıyor. Eski testler "dokun = hafta geçti"
+  /// varsayıyordu; o varsayım artık yanlış, ama test ettikleri davranış
+  /// (gelir, özet, olay kartı) hâlâ geçerli — bu yüzden çağrı yerleri
+  /// bu yardımcıya taşındı.
+  Future<void> haftaOyna(WidgetTester tester, String aksiyonAdi) async {
+    await tester.tap(find.text(aksiyonAdi));
+    await tester.pumpAndSettle();
+    // Aksiyonun kendisi bir hedef bitirmiş olabilir; sahnesi açıkken
+    // "Haftayı bitir" dokunuşunu modal perde yutuyor.
+    await dismissObjectiveScenes(tester);
+    await bitirHafta(tester);
+  }
+
   /// Onboarding'i tamamlanmış sayan depolama (oyuna doğrudan girsin).
   ///
   /// Bölüm sahneleri de görülmüş sayılıyor: açılışta araya girip
@@ -270,11 +301,13 @@ void main() {
       final storage = readyStorage();
       await tester.pumpWidget(app(storage));
 
-      await tester.tap(find.text(kRefactorAction.name));
-      await tester.pumpAndSettle();
+      await haftaOyna(tester, kRefactorAction.name);
 
       expect(find.text('Hafta 2'), findsOneWidget);
-      expect(storage.saveCount, 1);
+      // İki kayıt: biri aksiyonun kendisi, biri haftanın kapanışı.
+      // Aksiyon da kaydediliyor çünkü oyuncu hafta ortasında uygulamayı
+      // kapatırsa harcadığı puanı geri almamalı.
+      expect(storage.saveCount, 2);
       expect(storage.loadGameState()!.week, 2);
     });
 
@@ -285,8 +318,7 @@ void main() {
       await tester.pumpWidget(app(readyStorage()));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(kRefactorAction.name));
-      await tester.pumpAndSettle();
+      await haftaOyna(tester, kRefactorAction.name);
 
       // Kapanan hafta 1'di; özet onu söylemeli.
       expect(find.text('Hafta 1 kapandı'), findsOneWidget);
@@ -324,8 +356,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(kShipFeatureAction.name));
-      await tester.pumpAndSettle();
+      await haftaOyna(tester, kShipFeatureAction.name);
 
       expect(find.textContaining('kapandı'), findsNothing);
       expect(find.text(strings[StringKey.gameOverWonTitle]), findsOneWidget);
@@ -591,8 +622,7 @@ void main() {
       await tester.pumpWidget(app(storage, random: _AlwaysEvents()));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(kRefactorAction.name));
-      await tester.pumpAndSettle();
+      await haftaOyna(tester, kRefactorAction.name);
 
       // Önce hafta özeti. Olay çıktığında butonu "Devam" yazıyor.
       expect(find.textContaining('kapandı'), findsOneWidget);
@@ -821,8 +851,8 @@ void main() {
       // İşe alım artık teklifle yapılıyor.
       await tester.tap(find.text(strings[StringKey.offerAccept]));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(strings[StringKey.sprintResultContinue]));
-      await tester.pumpAndSettle();
+      // Hafta kapanış özeti yok: işe alım artık haftayı bitirmiyor,
+      // yalnızca bir eylem puanı harcıyor. Hedef sahnesi doğrudan geliyor.
 
       // Hedef tamamlanınca sahnesi oynuyor: terminal dökümü + karakterin
       // tepkisi + sıradaki hedefin brifingi.
@@ -936,8 +966,7 @@ void main() {
       await tester.pumpWidget(app(storage));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(kShipFeatureAction.name));
-      await tester.pumpAndSettle();
+      await haftaOyna(tester, kShipFeatureAction.name);
       // Önce hafta özeti kapanır.
       await tester.tap(find.text(strings[StringKey.sprintResultContinue]));
       await tester.pumpAndSettle();

@@ -7,6 +7,7 @@ import '../data/code_reviews.dart';
 import '../data/events.dart';
 import '../data/objectives.dart';
 import '../data/projects.dart';
+import '../data/story_beats.dart';
 import '../data/game_balance.dart';
 import 'candidate_service.dart';
 import '../models/models.dart';
@@ -445,15 +446,33 @@ abstract final class GameEngine {
     final market = CandidateService.refresh(next, rng);
     next = next.copyWith(candidates: market.pool);
 
-    // 7b) Yeni proje teklifi. Açık proje varken teklif gelmiyor:
-    //     ikisini birden yürütemiyorsun, sorulması da anlamsız.
-    final offered = next.hasActiveProject ? null : nextProjectOffer(next);
+    // 7b) Hikâye anı. Haftanın en önemli kesintisi bu, o yüzden
+    //     önce ona bakılıyor: proje teklifi de olay kartı da
+    //     bekleyebilir, senaryo bekleyemez.
+    //
+    //     Sıra bir zamanlar tersti ve teklif hikâyeyi bastırıyordu:
+    //     oyuncu teklifi ne kabul ne ret ederse teklif her hafta
+    //     yeniden çıkıyor, senaryo hiç başlamıyordu.
+    final beat = rollStoryBeat(next);
+    if (beat != null) {
+      next = next.copyWith(pendingBeatId: beat.id);
+    }
 
-    // 8) Olay kartı çekilişi.
-    final event = rollEvent(next, rng);
+    // 7c) Yeni proje teklifi. Açık proje varken teklif gelmiyor:
+    //     ikisini birden yürütemiyorsun, sorulması da anlamsız.
+    //     Hikâye sahnesi çıktıysa teklif bir hafta bekliyor — üst
+    //     üste iki büyük sahne oyuncuyu savuruyor.
+    final offered = (next.hasActiveProject || beat != null)
+        ? null
+        : nextProjectOffer(next);
+
+    // 8) Olay kartı çekilişi. Hikâye anı varsa bu hafta kart yok.
+    final event = beat != null ? null : rollEvent(next, rng);
     CodeReviewCard? review;
     if (event != null) {
       next = next.copyWith(pendingEventId: event.id);
+    } else if (beat != null) {
+      // Hikâye anı çıktıysa bu hafta başka kart sorulmuyor.
     } else {
       // 8b) Olay çıkmadıysa kod incelemesi sorusu gelebilir. İkisi aynı
       // hafta açılmıyor: üst üste iki karar oyuncuyu savuruyor.
@@ -483,6 +502,88 @@ abstract final class GameEngine {
       hiredEmployee: opening?.hiredEmployee,
       triggeredEvent: event,
       triggeredReview: review,
+      triggeredBeat: beat,
+    );
+  }
+
+  /// Bu hafta oynayacak hikâye anı; yoksa `null`.
+  ///
+  /// Rastgelelik yok: koşulları sağlayan, henüz görülmemiş anlardan
+  /// önceliği en büyük olanı seçiliyor. Zeynep teknik borç yüksek
+  /// olduğu için şikâyet ediyor, zar öyle düştüğü için değil —
+  /// oyuncu sahneyle kendi kararı arasında bağ kurabilsin diye.
+  static StoryBeat? rollStoryBeat(GameState state) {
+    StoryBeat? best;
+    for (final beat in kStoryBeats) {
+      if (state.seenBeatIds.contains(beat.id)) continue;
+      if (!beat.when.matches(state)) continue;
+      if (best == null || beat.priority > best.priority) best = beat;
+    }
+    return best;
+  }
+
+  /// Bekleyen hikâye anını kapatır.
+  ///
+  /// [choice] yalnızca seçenekli sahnelerde veriliyor; anlatı
+  /// sahnelerinde `null`.
+  static StoryResolution resolveStoryBeat(
+    GameState state,
+    StoryBeat beat, {
+    StoryChoice? choice,
+  }) {
+    if (state.pendingBeatId != beat.id) {
+      throw StateError(
+        'Bekleyen sahne "${state.pendingBeatId}", "${beat.id}" değil.',
+      );
+    }
+    if (choice != null && beat.choiceById(choice.id) == null) {
+      throw ArgumentError(
+        '"${choice.id}" seçeneği "${beat.id}" sahnesine ait değil.',
+      );
+    }
+    if (choice == null && beat.choices.isNotEmpty) {
+      throw ArgumentError('"${beat.id}" sahnesi bir seçim bekliyor.');
+    }
+
+    var next = applyEffect(state, beat.effect);
+    if (choice != null) next = applyEffect(next, choice.effect);
+
+    // Giden kişi: kadronun en kıdemlisi gidiyor, en yenisi değil.
+    // Ayrılığın acıtması gerekiyor ve en çok acıtan, en çok bileni.
+    Employee? leaving;
+    if ((beat.firesEmployee || (choice?.firesEmployee ?? false)) &&
+        next.team.isNotEmpty) {
+      leaving = next.team.reduce(
+        (a, b) => b.level.index > a.level.index ? b : a,
+      );
+      next = next.copyWith(
+        team: [
+          for (final e in next.team)
+            if (!identical(e, leaving)) e,
+        ],
+      );
+    }
+
+    final flags = <String>[...next.storyFlags];
+    for (final flag in [beat.setsFlag, choice?.setsFlag]) {
+      if (flag != null && !flags.contains(flag)) flags.add(flag);
+    }
+
+    next = next.copyWith(
+      clearPendingBeat: true,
+      seenBeatIds: next.seenBeatIds.contains(beat.id)
+          ? next.seenBeatIds
+          : [...next.seenBeatIds, beat.id],
+      storyFlags: flags,
+    );
+    next = evaluateOutcome(next);
+
+    return StoryResolution(
+      previousState: state,
+      state: next,
+      beat: beat,
+      choice: choice,
+      leaving: leaving,
     );
   }
 
@@ -510,8 +611,17 @@ abstract final class GameEngine {
   }
 
   /// Teklifi kabul eder: proje açılır.
+  ///
+  /// Bekleyen bir kart varken de çağrılabiliyor — `_requirePlayable`
+  /// kullanılmıyor. Teklif paneli hafta kapanış akışının içinde, olay
+  /// kartı çekildikten *sonra* açılıyor: aynı hafta hem olay hem
+  /// teklif çıktığında projeyi kabul etmek oyunu çökertiyordu.
+  /// Projeyi açmak haftayı ilerletmiyor, o yüzden kart beklemesi
+  /// buna engel değil.
   static GameState startProject(GameState state, Project project) {
-    _requirePlayable(state);
+    if (!state.isPlaying) {
+      throw StateError('Oyun bitmiş durumda proje açılamaz.');
+    }
     if (state.hasActiveProject) {
       throw StateError('Zaten açık bir proje var: ${state.activeProject}');
     }
@@ -535,6 +645,7 @@ abstract final class GameEngine {
   /// bilmemesi demek olurdu.
   static ProjectProgress workOnProject(GameState state, {int points = 1}) {
     _requirePlayable(state);
+    // Projeye çalışmak bir aksiyon: bekleyen kart varken yapılamıyor.
     final active = state.activeProject;
     final project = activeProjectOf(state);
     if (active == null || project == null) {
@@ -584,7 +695,9 @@ abstract final class GameEngine {
 
   /// Açık projeyi yarıda bırakır: emek gider, moral düşer.
   static GameState abandonProject(GameState state) {
-    _requirePlayable(state);
+    if (!state.isPlaying) {
+      throw StateError('Oyun bitmiş durumda proje bırakılamaz.');
+    }
     final project = activeProjectOf(state);
     if (project == null) {
       throw StateError('Açık proje yokken bırakılamaz.');
@@ -614,6 +727,12 @@ abstract final class GameEngine {
       throw StateError(
         'Cevap bekleyen bir kod incelemesi var: ${state.pendingReviewId}. '
         'Önce resolveCodeReview çağrılmalı.',
+      );
+    }
+    if (state.hasPendingBeat) {
+      throw StateError(
+        'Kapanmamış bir hikâye sahnesi var: ${state.pendingBeatId}. '
+        'Önce resolveStoryBeat çağrılmalı.',
       );
     }
   }

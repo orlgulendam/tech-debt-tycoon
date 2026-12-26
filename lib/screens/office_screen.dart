@@ -80,7 +80,9 @@ class OfficeScreen extends ConsumerWidget {
                   // Karar bekleyen olay varsa aksiyonlar yerine onu göster:
                   // sprint zaten oynanamıyor, kilitli kart listesi göstermek
                   // oyuncuyu "neden hiçbir şey olmuyor" diye bırakıyordu.
-                  if (state.hasPendingEvent)
+                  if (state.hasPendingBeat)
+                    const _PendingStoryCard()
+                  else if (state.hasPendingEvent)
                     const _PendingEventCard()
                   else if (state.hasPendingReview)
                     const _PendingReviewCard()
@@ -128,7 +130,6 @@ class OfficeScreen extends ConsumerWidget {
                               (objective?.suggestedActionId ??
                                   hint.suggestedActionId) ==
                               action.id,
-                          cost: GameEngine.actionCost(action),
                           actionPointCost: action.cost,
                           lockedReason: _lockedReason(strings, state, action),
                           echoWarning: _echoWarning(strings, state, action),
@@ -287,6 +288,14 @@ class OfficeScreen extends ConsumerWidget {
     // gelsin ki oyuncu nerede olduğunu bilerek karar versin.
     await _showChapterIfNew(context, ref);
     if (!context.mounted) return;
+
+    // Hikâye anı. Bölüm sahnesinden sonra geliyor: önce nerede
+    // olduğunu öğren, sonra kimin ne istediğini.
+    final beat = result.triggeredBeat;
+    if (beat != null) {
+      await showStorySheet(context, beat);
+      return;
+    }
 
     final event = result.triggeredEvent;
     if (event != null) {
@@ -447,6 +456,62 @@ class _PendingReviewCard extends ConsumerWidget {
 ///
 /// Olay sheet'i kapatılabilir olduğu için oyuncunun karara dönecek bir
 /// yolu olmalı. Bu kart o yol.
+/// Kapanmamış bir hikâye sahnesi varsa aksiyonların yerine çıkan kart.
+///
+/// Sahne kapanmadan hafta ilerlemiyor. Kilitli bir kart listesi
+/// göstermek oyuncuyu "neden hiçbir şey olmuyor" diye bırakıyordu.
+class _PendingStoryCard extends ConsumerWidget {
+  const _PendingStoryCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(stringsProvider);
+    final textTheme = Theme.of(context).textTheme;
+    final beat = ref.read(gameControllerProvider.notifier).pendingBeat;
+    if (beat == null) return const SizedBox.shrink();
+
+    final accent = AppColors.forCharacter(beat.speakerId);
+
+    return SurfaceCard(
+      lift: SurfaceLift.lifted,
+      shadowTint: accent,
+      border: Border.all(color: accent.withValues(alpha: 0.45)),
+      onTap: () => showStorySheet(context, beat),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Pulse(
+                minOpacity: 0.5,
+                child: Icon(
+                  Icons.auto_stories_outlined,
+                  color: accent,
+                  size: AppDimens.iconMd,
+                ),
+              ),
+              const SizedBox(width: AppDimens.gapSm),
+              Expanded(
+                child: Text(
+                  strings[StringKey.storyPendingTitle],
+                  style: textTheme.titleSmall?.copyWith(color: accent),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppDimens.gapSm),
+          Text(beat.title, style: textTheme.bodyMedium),
+          const SizedBox(height: AppDimens.gapMd),
+          FilledButton(
+            onPressed: () => showStorySheet(context, beat),
+            child: Text(strings[StringKey.storyPendingOpen]),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PendingEventCard extends ConsumerWidget {
   const _PendingEventCard();
 

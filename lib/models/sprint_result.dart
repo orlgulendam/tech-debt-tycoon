@@ -7,6 +7,7 @@ import 'game_action.dart';
 import 'game_effect.dart';
 import 'game_state.dart';
 import 'project.dart';
+import 'story_beat.dart';
 
 /// Bir sprint'in (haftanın) simülasyon sonucu.
 ///
@@ -33,6 +34,7 @@ class SprintResult {
     this.hiredEmployee,
     this.triggeredEvent,
     this.triggeredReview,
+    this.triggeredBeat,
   });
 
   /// Sprint başlamadan önceki durum (önce/sonra karşılaştırması için).
@@ -100,6 +102,9 @@ class SprintResult {
   /// Olay kartıyla aynı hafta ikisi birden çıkmaz: olay kartı öncelikli,
   /// soru yalnızca olay çıkmayan haftalarda gelir.
   final CodeReviewCard? triggeredReview;
+
+  /// Bu hafta açılan hikâye anı; yoksa `null`.
+  final StoryBeat? triggeredBeat;
 
   /// Bu sprint'te duruma uygulanan bütün etkilerin toplamı.
   ///
@@ -276,4 +281,36 @@ class ProjectProgress {
     0,
     project.requiredPoints,
   );
+}
+
+/// Bir hikâye anının kapanışı.
+class StoryResolution {
+  const StoryResolution({
+    required this.previousState,
+    required this.state,
+    required this.beat,
+    this.choice,
+    this.leaving,
+  });
+
+  /// Sahne oynamadan önceki durum.
+  final GameState previousState;
+
+  /// Sonrasındaki durum.
+  final GameState state;
+
+  /// Oynayan sahne.
+  final StoryBeat beat;
+
+  /// Oyuncunun seçimi; anlatı sahnelerinde `null`.
+  final StoryChoice? choice;
+
+  /// Bu sahnede ekipten ayrılan kişi; yoksa `null`.
+  final Employee? leaving;
+
+  /// Sahne oyunu bitirdi mi?
+  bool get isGameOver => !state.isPlaying;
+
+  /// Oyuncuya anlatılacak sonuç metni; anlatı sahnelerinde `null`.
+  String? get outcomeText => choice?.outcomeText;
 }

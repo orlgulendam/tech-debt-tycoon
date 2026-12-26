@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:test/test.dart';
 
 import 'package:tech_debt_tycoon/data/game_content.dart';
+import 'package:tech_debt_tycoon/data/code_reviews.dart';
+import 'package:tech_debt_tycoon/data/story_beats.dart';
 import 'package:tech_debt_tycoon/data/game_balance.dart';
 import 'package:tech_debt_tycoon/models/models.dart';
 import 'package:tech_debt_tycoon/services/game_engine.dart';
@@ -1083,6 +1085,7 @@ void main() {
         state = state.copyWith(
           clearPendingEvent: true,
           clearPendingReview: true,
+          clearPendingBeat: true,
         );
       }
       return state;
@@ -1245,11 +1248,16 @@ void main() {
       final seen = <int>{};
 
       for (var i = 0; i < 40 && state.isPlaying; i++) {
-        state = GameEngine.playSprint(
-          state,
-          i.isEven ? kShipFeatureAction : kCleanCodeAction,
-          random: noEvents,
-        ).state.copyWith(clearPendingEvent: true);
+        state =
+            GameEngine.playSprint(
+              state,
+              i.isEven ? kShipFeatureAction : kCleanCodeAction,
+              random: noEvents,
+            ).state.copyWith(
+              clearPendingEvent: true,
+              clearPendingReview: true,
+              clearPendingBeat: true,
+            );
         seen.add(state.teamMorale);
       }
 
@@ -1370,9 +1378,16 @@ void main() {
       // bedeli var. Temiz kod ucuz ve risksiz; yine de yetmemeli.
       var state = GameState.newGame();
       for (var i = 0; i < 60 && state.isPlaying; i++) {
-        if (state.hasPendingEvent) {
-          // Olayları yok say: bekleyen kart sprint'i engelliyor.
-          state = state.copyWith(clearPendingEvent: true);
+        if (state.hasPendingEvent ||
+            state.hasPendingReview ||
+            state.hasPendingBeat) {
+          // Kartları ve hikâye sahnelerini yok say: bekleyen her şey
+          // sprint'i engelliyor ve burada ölçtüğümüz şey zaman baskısı.
+          state = state.copyWith(
+            clearPendingEvent: true,
+            clearPendingReview: true,
+            clearPendingBeat: true,
+          );
           continue;
         }
         state = GameEngine.playSprint(
@@ -1398,6 +1413,31 @@ void main() {
           final card = eventCardById(state.pendingEventId!)!;
           final choice = card.choices[random.nextInt(card.choices.length)];
           state = GameEngine.resolveEvent(state, card, choice).state;
+          continue;
+        }
+
+        if (state.hasPendingReview) {
+          // Bu dal eskiden yoktu: inceleme kartı hiç çıkmıyordu çünkü
+          // rastgele akış başka yere düşüyordu. Hikâye sahneleri akışı
+          // kaydırınca ortaya çıktı.
+          final card = codeReviewById(state.pendingReviewId!)!;
+          state = GameEngine.resolveCodeReview(
+            state,
+            card,
+            card.options[random.nextInt(card.options.length)],
+          ).state;
+          continue;
+        }
+
+        if (state.hasPendingBeat) {
+          final beat = storyBeatById(state.pendingBeatId!)!;
+          state = GameEngine.resolveStoryBeat(
+            state,
+            beat,
+            choice: beat.choices.isEmpty
+                ? null
+                : beat.choices[random.nextInt(beat.choices.length)],
+          ).state;
           continue;
         }
 
@@ -1445,8 +1485,12 @@ void main() {
         ).state;
         // Üçüncü haftada temiz kod yankısı planlanıyor ve planlı olaylar
         // rastgele çekilişi atlıyor; ölçmek istediğimiz borç birikimi
-        // için kartı kenara koyuyoruz.
-        state = state.copyWith(clearPendingEvent: true);
+        // için kartı kenara koyuyoruz. Hikâye sahnesi de aynı sebeple.
+        state = state.copyWith(
+          clearPendingEvent: true,
+          clearPendingReview: true,
+          clearPendingBeat: true,
+        );
       }
       expect(state.techDebt, greaterThan(startDebt));
     });

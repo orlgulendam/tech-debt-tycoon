@@ -65,6 +65,14 @@ const Map<StringKey, String> kStringsTr = {
   StringKey.projectWeeksSpent: '{weeks} hafta sürdü',
   StringKey.projectNoPoints: 'Bu hafta puanın kalmadı',
   StringKey.projectSprintCost: 'Proje gideri',
+
+  // Senaryo sahneleri
+  StringKey.storySceneLabel: 'HİKÂYE',
+  StringKey.storyContinue: 'Devam',
+  StringKey.storyLeftTeam: '{name} ekipten ayrıldı',
+  StringKey.storyChapterOfStory: 'Anlatıcı',
+  StringKey.storyPendingTitle: 'Biri seninle konuşmak istiyor',
+  StringKey.storyPendingOpen: 'Sahneyi aç',
   StringKey.officeValuationLabel: 'Değerleme',
   StringKey.officeValuationRising: '▲ %{percent} bu hafta',
   StringKey.officeValuationFalling: '▼ %{percent} bu hafta',

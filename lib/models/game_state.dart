@@ -73,6 +73,8 @@ class GameState {
     this.activeProject,
     this.completedProjectIds = const [],
     this.declinedProjectIds = const [],
+    this.pendingBeatId,
+    this.seenBeatIds = const [],
   });
 
   // --- Oyun dengesi sabitleri -------------------------------------------
@@ -149,11 +151,12 @@ class GameState {
   /// * 13 — haftalık eylem puanı: `spentActionPoints`.
   /// * 14 — çok haftalı projeler: `activeProject`, `completedProjectIds`,
   ///   `declinedProjectIds`.
+  /// * 15 — senaryo: `pendingBeatId`, `seenBeatIds`.
   ///
   /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
   /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
   /// okunur.
-  static const int schemaVersion = 14;
+  static const int schemaVersion = 15;
 
   // --- Durum alanları ----------------------------------------------------
 
@@ -342,6 +345,18 @@ class GameState {
   /// Bir proje açık mı?
   bool get hasActiveProject => activeProject != null;
 
+  /// Oyuncunun önünde duran hikâye anı; yoksa `null`.
+  final String? pendingBeatId;
+
+  /// Oynanmış hikâye anları.
+  ///
+  /// Hiçbir sahne iki kez oynamıyor: ikinci kez görülen bir sahne
+  /// hikâye değil, hata hissi veriyor.
+  final List<String> seenBeatIds;
+
+  /// Karar bekleyen bir hikâye anı var mı?
+  bool get hasPendingBeat => pendingBeatId != null;
+
   /// Bir haftada harcanabilecek toplam eylem puanı.
   ///
   /// Kadro büyüdükçe artıyor ama [maxActionPoints] ile sınırlı: aksi
@@ -524,6 +539,9 @@ class GameState {
     bool clearActiveProject = false,
     List<String>? completedProjectIds,
     List<String>? declinedProjectIds,
+    String? pendingBeatId,
+    bool clearPendingBeat = false,
+    List<String>? seenBeatIds,
   }) => GameState(
     week: week ?? this.week,
     budget: budget ?? this.budget,
@@ -566,6 +584,10 @@ class GameState {
         : (activeProject ?? this.activeProject),
     completedProjectIds: completedProjectIds ?? this.completedProjectIds,
     declinedProjectIds: declinedProjectIds ?? this.declinedProjectIds,
+    pendingBeatId: clearPendingBeat
+        ? null
+        : (pendingBeatId ?? this.pendingBeatId),
+    seenBeatIds: seenBeatIds ?? this.seenBeatIds,
   );
 
   Map<String, dynamic> toJson() => {
@@ -605,6 +627,8 @@ class GameState {
     'activeProject': activeProject?.toJson(),
     'completedProjectIds': completedProjectIds,
     'declinedProjectIds': declinedProjectIds,
+    'pendingBeatId': pendingBeatId,
+    'seenBeatIds': seenBeatIds,
   };
 
   factory GameState.fromJson(Map<String, dynamic> json) {
@@ -721,6 +745,12 @@ class GameState {
               growable: false,
             )
           : const [],
+      pendingBeatId: json['pendingBeatId'] as String?,
+      seenBeatIds: json['seenBeatIds'] is List
+          ? (json['seenBeatIds'] as List).whereType<String>().toList(
+              growable: false,
+            )
+          : const [],
       declinedProjectIds: json['declinedProjectIds'] is List
           ? (json['declinedProjectIds'] as List).whereType<String>().toList(
               growable: false,
@@ -773,7 +803,9 @@ class GameState {
       other.spentActionPoints == spentActionPoints &&
       other.activeProject == activeProject &&
       listEquals(other.completedProjectIds, completedProjectIds) &&
-      listEquals(other.declinedProjectIds, declinedProjectIds);
+      listEquals(other.declinedProjectIds, declinedProjectIds) &&
+      other.pendingBeatId == pendingBeatId &&
+      listEquals(other.seenBeatIds, seenBeatIds);
 
   @override
   // Object.hash en fazla 20 argüman alıyor; durum alanları bunu
@@ -814,6 +846,8 @@ class GameState {
     activeProject,
     listHash(completedProjectIds),
     listHash(declinedProjectIds),
+    pendingBeatId,
+    listHash(seenBeatIds),
   ]);
 
   @override

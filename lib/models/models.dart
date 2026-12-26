@@ -25,3 +25,4 @@ export 'model_utils.dart';
 export 'objective.dart';
 export 'project.dart';
 export 'sprint_result.dart';
+export 'story_beat.dart';

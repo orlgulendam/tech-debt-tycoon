@@ -6,6 +6,7 @@ import '../data/game_balance.dart';
 import '../models/models.dart';
 import '../services/ad_service.dart';
 import '../services/candidate_service.dart';
+import '../data/story_beats.dart';
 import '../services/game_engine.dart';
 import 'app_providers.dart';
 
@@ -144,7 +145,7 @@ class GameController extends Notifier<GameState> {
     GameEffect offerBonus = GameEffect.none,
   }) {
     if (!state.isPlaying || state.hasPendingEvent) return null;
-    if (state.hasPendingReview) return null;
+    if (state.hasPendingReview || state.hasPendingBeat) return null;
     if (action.requiresHireSelection && hire == null) return null;
     if (!GameEngine.canAfford(state, action, hire: hire)) return null;
     if (state.actionPoints < action.cost) return null;
@@ -176,7 +177,7 @@ class GameController extends Notifier<GameState> {
   /// hamle. Karar bekleyen bir kart varsa `null` döner.
   SprintResult? endWeek() {
     if (!state.isPlaying || state.hasPendingEvent) return null;
-    if (state.hasPendingReview) return null;
+    if (state.hasPendingReview || state.hasPendingBeat) return null;
 
     final result = GameEngine.endWeek(
       state,
@@ -203,7 +204,7 @@ class GameController extends Notifier<GameState> {
   /// Proje yoksa ya da puan yetmiyorsa `null` döner.
   ProjectProgress? workOnProject({int points = 1}) {
     if (!state.isPlaying || state.hasPendingEvent) return null;
-    if (state.hasPendingReview) return null;
+    if (state.hasPendingReview || state.hasPendingBeat) return null;
     if (!state.hasActiveProject) return null;
     if (state.actionPoints < points) return null;
 
@@ -238,6 +239,37 @@ class GameController extends Notifier<GameState> {
     if (!next.isPlaying) _archive(next);
     return true;
   }
+
+  /// Karar bekleyen hikâye anı; yoksa `null`.
+  StoryBeat? get pendingBeat {
+    final id = state.pendingBeatId;
+    return id == null ? null : storyBeatById(id);
+  }
+
+  /// Bekleyen hikâye anını kapatır.
+  ///
+  /// Seçenekli sahnelerde [choice] zorunlu; anlatı sahnelerinde
+  /// verilmiyor. Bekleyen sahne yoksa ya da seçenek o sahneye ait
+  /// değilse `null` döner.
+  StoryResolution? resolveStoryBeat({StoryChoice? choice}) {
+    final beat = pendingBeat;
+    if (beat == null) return null;
+    if (choice != null && beat.choiceById(choice.id) == null) return null;
+    if (choice == null && beat.choices.isNotEmpty) return null;
+
+    final resolution = GameEngine.resolveStoryBeat(state, beat, choice: choice);
+    _lastStory = resolution;
+    _commit(resolution.state);
+
+    if (resolution.isGameOver) _archive(resolution.state);
+
+    return resolution;
+  }
+
+  /// En son kapanan hikâye anı.
+  StoryResolution? get lastStory => _lastStory;
+
+  StoryResolution? _lastStory;
 
   /// Karar bekleyen olay kartını verilen seçenekle kapatır.
   ///

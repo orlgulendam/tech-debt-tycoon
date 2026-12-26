@@ -66,6 +66,14 @@ enum StringKey {
   projectWeeksSpent,
   projectNoPoints,
   projectSprintCost,
+
+  // Senaryo sahneleri
+  storySceneLabel,
+  storyContinue,
+  storyLeftTeam,
+  storyChapterOfStory,
+  storyPendingTitle,
+  storyPendingOpen,
   officeValuationLabel,
   officeValuationRising,
   officeValuationFalling,

@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../theme/theme.dart';
 import 'effect_summary.dart';
@@ -17,7 +16,6 @@ class ActionCard extends StatelessWidget {
     required this.action,
     required this.onTap,
     super.key,
-    this.cost,
     this.actionPointCost,
     this.lockedReason,
     this.highlighted = false,
@@ -30,12 +28,6 @@ class ActionCard extends StatelessWidget {
 
   /// Karta dokunulduğunda. Kart kilitliyse çağrılmaz.
   final VoidCallback onTap;
-
-  /// Tek seferlik nakit maliyeti (pozitif, `0` ise gösterilmez).
-  ///
-  /// İşe alım gibi, etkisi kartın kendi efektinde görünmeyen aksiyonlar
-  /// için. Verilmediği sürece gösterilmiyor.
-  final int? cost;
 
   /// Bu aksiyonun yediği eylem puanı.
   ///
@@ -117,18 +109,6 @@ class ActionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(child: EffectSummary(action.effect)),
-                    // Nakit maliyeti efekt özetinde görünmeyen aksiyonlar
-                    // için (ör. işe alım: ücret adaya göre değişiyor).
-                    if (cost != null && cost! > 0) ...[
-                      Text(
-                        '-${formatMoney(cost!)}',
-                        style: textTheme.labelMedium?.copyWith(
-                          color: AppColors.danger,
-                          fontFeatures: AppTypography.tabularFigures,
-                        ),
-                      ),
-                      const SizedBox(width: AppDimens.gapSm),
-                    ],
                     if (action.requiresHireSelection)
                       Icon(
                         Icons.chevron_right,

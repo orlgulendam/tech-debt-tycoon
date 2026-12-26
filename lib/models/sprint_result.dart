@@ -8,6 +8,7 @@ import 'game_effect.dart';
 import 'game_state.dart';
 import 'project.dart';
 import 'story_beat.dart';
+import 'world_move.dart';
 
 /// Bir sprint'in (haftanın) simülasyon sonucu.
 ///
@@ -35,6 +36,8 @@ class SprintResult {
     this.triggeredEvent,
     this.triggeredReview,
     this.triggeredBeat,
+    this.rivalMove,
+    this.debtIncident,
   });
 
   /// Sprint başlamadan önceki durum (önce/sonra karşılaştırması için).
@@ -105,6 +108,12 @@ class SprintResult {
 
   /// Bu hafta açılan hikâye anı; yoksa `null`.
   final StoryBeat? triggeredBeat;
+
+  /// Rakibin bu haftaki hamlesi; yoksa `null`.
+  final WorldMove? rivalMove;
+
+  /// Teknik borcun bu haftaki arızası; yoksa `null`.
+  final WorldMove? debtIncident;
 
   /// Bu sprint'te duruma uygulanan bütün etkilerin toplamı.
   ///

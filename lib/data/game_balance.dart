@@ -133,6 +133,13 @@ abstract final class GameBalance {
   /// kıpırdamıyor, yarış geç fark ediliyordu.
   static const int rivalWeeklyFlatGrowth = 1500;
 
+  /// Bir haftada rakip hamlesinin ya da borç arızasının çıkma ihtimali.
+  ///
+  /// Her hafta bir şey olan bir dünya bir süre sonra gürültü oluyor:
+  /// oyuncu satırları okumayı bırakıyor. Üç haftada bir civarı,
+  /// okunacak kadar seyrek.
+  static const double worldMoveChance = 0.38;
+
   /// Rakip bu orana ulaşınca oyuncu uyarılır (0.0 - 1.0).
   static const double rivalWarningProgress = 0.7;
 

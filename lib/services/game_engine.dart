@@ -8,6 +8,7 @@ import '../data/events.dart';
 import '../data/objectives.dart';
 import '../data/projects.dart';
 import '../data/story_beats.dart';
+import '../data/world_moves.dart';
 import '../data/game_balance.dart';
 import 'candidate_service.dart';
 import '../models/models.dart';
@@ -426,6 +427,7 @@ abstract final class GameEngine {
     }
 
     // 5) Rakip de bir hafta çalıştı.
+    final rivalBefore = next.rivalValuation;
     final rivalStep = rivalGrowth(next);
     next = next.copyWith(rivalValuation: next.rivalValuation + rivalStep);
 
@@ -445,6 +447,35 @@ abstract final class GameEngine {
     // 7) Aday havuzu: süresi dolanlar gider, boşalan yer dolar.
     final market = CandidateService.refresh(next, rng);
     next = next.copyWith(candidates: market.pool);
+
+    // 7a) Rakibin bu haftaki hamlesi.
+    //
+    // Aday havuzu tazelendikten *sonra*: önce çalıştırılınca
+    // rakibin kaptığı adayın yerini piyasa aynı hafta dolduruyor
+    // ve hırsızlık hiç görünmüyordu.
+    //
+    // Bileşik büyüme rakibi bir grafik yapıyordu, bir şirket değil.
+    // Hamle onu somutlaştırıyor: ilan açıyor ve adayın gidiyor,
+    // feature çıkarıyor ve gelirin düşüyor.
+    final rivalMove = rollWorldMove(next, kRivalMoves, rng);
+    final stolen = <Candidate>[];
+    if (rivalMove != null) {
+      next = applyEffect(next, rivalMove.effect);
+      if (rivalMove.stealsCandidate && next.candidates.isNotEmpty) {
+        // Kaçırılan aday, süresi dolanlarla aynı satırda görünüyor:
+        // oyuncunun gördüğü şey ikisinde de aynı — bir isim gitti.
+        stolen.add(next.candidates.first);
+        next = next.copyWith(candidates: next.candidates.sublist(1));
+      }
+    }
+
+    // 7b) Teknik borcun arızası.
+    //
+    // Borç bir yüzde olmaktan çıkıyor: kırk dakika kapalı kalan bir
+    // ödeme servisi, geri alınan bir sürüm. Eşikler yüksek — borç
+    // düşükken bunlar olmuyor ve oyuncu bağı kendi kuruyor.
+    final incident = rollWorldMove(next, kDebtIncidents, rng);
+    if (incident != null) next = applyEffect(next, incident.effect);
 
     // 7b) Hikâye anı. Haftanın en önemli kesintisi bu, o yüzden
     //     önce ona bakılıyor: proje teklifi de olay kartı da
@@ -496,14 +527,44 @@ abstract final class GameEngine {
       projectCost: projectCost,
       offeredProject: offered,
       valuationGrowth: valuationGrowth,
-      rivalGrowth: rivalStep,
-      lostCandidates: market.left,
+      rivalGrowth: next.rivalValuation - rivalBefore,
+      rivalMove: rivalMove,
+      debtIncident: incident,
+      lostCandidates: [...market.left, ...stolen],
       promoted: promotions.promoted,
       hiredEmployee: opening?.hiredEmployee,
       triggeredEvent: event,
       triggeredReview: review,
       triggeredBeat: beat,
     );
+  }
+
+  /// Bu haftanın hamlesi; yoksa `null`.
+  ///
+  /// Koşulu sağlayanlar arasından ağırlıklı çekiliş. Her hafta bir
+  /// hamle çıkmıyor: [GameBalance.worldMoveChance] kadar bir ihtimal
+  /// var, çünkü her hafta bir şey olan bir dünya bir süre sonra
+  /// gürültü oluyor.
+  static WorldMove? rollWorldMove(
+    GameState state,
+    List<WorldMove> pool,
+    Random rng,
+  ) {
+    if (rng.nextDouble() > GameBalance.worldMoveChance) return null;
+
+    final uygun = [
+      for (final move in pool)
+        if (move.when.matches(state)) move,
+    ];
+    if (uygun.isEmpty) return null;
+
+    final toplam = uygun.fold<int>(0, (sum, move) => sum + move.weight);
+    var pick = rng.nextInt(toplam);
+    for (final move in uygun) {
+      pick -= move.weight;
+      if (pick < 0) return move;
+    }
+    return uygun.last;
   }
 
   /// Bu hafta oynayacak hikâye anı; yoksa `null`.

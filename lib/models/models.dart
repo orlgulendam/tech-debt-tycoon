@@ -23,4 +23,5 @@ export 'glossary_term.dart';
 export 'hint_result.dart';
 export 'model_utils.dart';
 export 'objective.dart';
+export 'project.dart';
 export 'sprint_result.dart';

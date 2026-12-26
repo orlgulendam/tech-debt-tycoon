@@ -64,6 +64,15 @@ class _SprintResultSheetState extends ConsumerState<SprintResultSheet> {
         icon: AppIcons.revenue,
         color: AppColors.forDelta(result.revenueCollected),
       ),
+      // Proje gideri gelirin hemen altında: ikisi aynı kasadan geçiyor
+      // ve oyuncu haftalık net akışı tek bakışta görmeli.
+      if (result.projectCost > 0)
+        _ResultRow(
+          label: strings[StringKey.projectSprintCost],
+          valueText: formatSignedMoney(-result.projectCost),
+          icon: AppIcons.forId('wrench'),
+          color: AppColors.danger,
+        ),
       _ResultRow(
         label: strings[StringKey.sprintResultValuationGrowth],
         valueText: formatSignedMoney(result.valuationGrowth),

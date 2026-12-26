@@ -6,6 +6,7 @@ import '../data/chapters.dart';
 import '../data/code_reviews.dart';
 import '../data/events.dart';
 import '../data/objectives.dart';
+import '../data/projects.dart';
 import '../data/game_balance.dart';
 import 'candidate_service.dart';
 import '../models/models.dart';
@@ -412,6 +413,17 @@ abstract final class GameEngine {
     final decay = GameEffect(moraleDelta: -moraleDecay(next));
     next = applyEffect(next, debtEffect + decay);
 
+    // 4b) Açık projenin haftalık gideri.
+    //
+    // Proje bekletmek bedava olsaydı puanını yatırır, unutur, bir gün
+    // biterdi. Gider projeyi bir karar olarak ayakta tutuyor.
+    var projectCost = 0;
+    final yurutulen = activeProjectOf(next);
+    if (yurutulen != null) {
+      projectCost = yurutulen.weeklyCost;
+      next = next.copyWith(budget: next.budget - projectCost);
+    }
+
     // 5) Rakip de bir hafta çalıştı.
     final rivalStep = rivalGrowth(next);
     next = next.copyWith(rivalValuation: next.rivalValuation + rivalStep);
@@ -432,6 +444,10 @@ abstract final class GameEngine {
     // 7) Aday havuzu: süresi dolanlar gider, boşalan yer dolar.
     final market = CandidateService.refresh(next, rng);
     next = next.copyWith(candidates: market.pool);
+
+    // 7b) Yeni proje teklifi. Açık proje varken teklif gelmiyor:
+    //     ikisini birden yürütemiyorsun, sorulması da anlamsız.
+    final offered = next.hasActiveProject ? null : nextProjectOffer(next);
 
     // 8) Olay kartı çekilişi.
     final event = rollEvent(next, rng);
@@ -458,6 +474,8 @@ abstract final class GameEngine {
       teamEffect: teamPassive,
       debtEffect: debtEffect + decay,
       revenueCollected: revenueCollected,
+      projectCost: projectCost,
+      offeredProject: offered,
       valuationGrowth: valuationGrowth,
       rivalGrowth: rivalStep,
       lostCandidates: market.left,
@@ -466,6 +484,119 @@ abstract final class GameEngine {
       triggeredEvent: event,
       triggeredReview: review,
     );
+  }
+
+  /// Durumdaki açık projenin tanımı; yoksa `null`.
+  static Project? activeProjectOf(GameState state) {
+    final active = state.activeProject;
+    if (active == null) return null;
+    return projectById(active.projectId);
+  }
+
+  /// Bu hafta teklif edilebilecek proje; yoksa `null`.
+  ///
+  /// Sırayla ilk uyanı veriyor, rastgele seçmiyor: projeler oyunun
+  /// omurgası, hangi sırayla geleceği şansa bırakılmamalı.
+  static Project? nextProjectOffer(GameState state) {
+    for (final project in kProjects) {
+      if (state.completedProjectIds.contains(project.id)) continue;
+      if (state.declinedProjectIds.contains(project.id)) continue;
+      if (state.week < project.minWeek) continue;
+      if (state.valuation < project.minValuation) continue;
+      if (state.team.length < project.requiresTeamSize) continue;
+      return project;
+    }
+    return null;
+  }
+
+  /// Teklifi kabul eder: proje açılır.
+  static GameState startProject(GameState state, Project project) {
+    _requirePlayable(state);
+    if (state.hasActiveProject) {
+      throw StateError('Zaten açık bir proje var: ${state.activeProject}');
+    }
+    return state.copyWith(
+      activeProject: ActiveProject(
+        projectId: project.id,
+        investedPoints: 0,
+        startedWeek: state.week,
+      ),
+    );
+  }
+
+  /// Teklifi geri çevirir: bir daha sorulmuyor.
+  static GameState declineProject(GameState state, Project project) => state
+      .copyWith(declinedProjectIds: [...state.declinedProjectIds, project.id]);
+
+  /// Açık projeye bir hafta emek yatırır.
+  ///
+  /// [points] kadar eylem puanı harcanıyor. Yeterli puan yoksa atıyor —
+  /// sessizce yarısını yatırmak, oyuncunun bastığı düğmenin ne yaptığını
+  /// bilmemesi demek olurdu.
+  static ProjectProgress workOnProject(GameState state, {int points = 1}) {
+    _requirePlayable(state);
+    final active = state.activeProject;
+    final project = activeProjectOf(state);
+    if (active == null || project == null) {
+      throw StateError('Açık proje yokken projeye çalışılamaz.');
+    }
+    if (state.actionPoints < points) {
+      throw StateError(
+        'Eylem puanı yetmiyor: ${state.actionPoints} var, $points gerekiyor.',
+      );
+    }
+
+    final invested = active.investedPoints + points;
+    var next = state.copyWith(
+      spentActionPoints: state.spentActionPoints + points,
+    );
+
+    if (invested < project.requiredPoints) {
+      return ProjectProgress(
+        previousState: state,
+        state: next.copyWith(
+          activeProject: active.copyWith(investedPoints: invested),
+        ),
+        project: project,
+        investedPoints: invested,
+        spentPoints: points,
+        completed: false,
+      );
+    }
+
+    // Bitti: ödül uygulanıyor ve proje kapanıyor.
+    next = applyEffect(next, project.reward);
+    next = next.copyWith(
+      clearActiveProject: true,
+      completedProjectIds: [...next.completedProjectIds, project.id],
+    );
+    next = evaluateOutcome(next);
+
+    return ProjectProgress(
+      previousState: state,
+      state: next,
+      project: project,
+      investedPoints: project.requiredPoints,
+      spentPoints: points,
+      completed: true,
+    );
+  }
+
+  /// Açık projeyi yarıda bırakır: emek gider, moral düşer.
+  static GameState abandonProject(GameState state) {
+    _requirePlayable(state);
+    final project = activeProjectOf(state);
+    if (project == null) {
+      throw StateError('Açık proje yokken bırakılamaz.');
+    }
+    var next = applyEffect(
+      state,
+      GameEffect(moraleDelta: -project.abandonMoralePenalty),
+    );
+    // Bırakılan proje `declined` sayılmıyor: oyuncu fikrini değiştirip
+    // yeniden başlayabilsin — ama baştan, yatırdığı emek yanarak.
+    next = next.copyWith(clearActiveProject: true);
+    return evaluateOutcome(next);
   }
 
   /// Oyun oynanabilir durumda mı? Değilse sebebini söyleyerek atar.

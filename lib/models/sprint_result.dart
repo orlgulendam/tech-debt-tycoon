@@ -6,6 +6,7 @@ import 'event_choice.dart';
 import 'game_action.dart';
 import 'game_effect.dart';
 import 'game_state.dart';
+import 'project.dart';
 
 /// Bir sprint'in (haftanın) simülasyon sonucu.
 ///
@@ -23,6 +24,8 @@ class SprintResult {
     this.teamEffect = GameEffect.none,
     this.debtEffect = GameEffect.none,
     this.revenueCollected = 0,
+    this.projectCost = 0,
+    this.offeredProject,
     this.valuationGrowth = 0,
     this.rivalGrowth = 0,
     this.lostCandidates = const [],
@@ -54,6 +57,12 @@ class SprintResult {
   ///
   /// Gelir (verimlilik çarpanı uygulanmış) eksi maaşlar. Negatif olabilir.
   final int revenueCollected;
+
+  /// Açık projenin bu hafta kasadan götürdüğü.
+  final int projectCost;
+
+  /// Bu hafta teklif edilen yeni proje; yoksa `null`.
+  final Project? offeredProject;
 
   /// Bu hafta gelirden doğan değerleme büyümesi ($).
   ///
@@ -231,4 +240,40 @@ class ActionOutcome {
   @override
   String toString() =>
       'ActionOutcome(${action.id}, kalan: $remainingActionPoints)';
+}
+
+/// Projeye bir hafta emek yatırmanın sonucu.
+class ProjectProgress {
+  const ProjectProgress({
+    required this.previousState,
+    required this.state,
+    required this.project,
+    required this.investedPoints,
+    required this.spentPoints,
+    required this.completed,
+  });
+
+  /// Emek yatırılmadan önceki durum.
+  final GameState previousState;
+
+  /// Sonrasındaki durum.
+  final GameState state;
+
+  /// Hangi proje.
+  final Project project;
+
+  /// Toplam yatırılan emek (bu hafta dahil).
+  final int investedPoints;
+
+  /// Bu hafta yatırılan eylem puanı.
+  final int spentPoints;
+
+  /// Proje bu hamleyle bitti mi?
+  final bool completed;
+
+  /// Bitmesi için kalan emek.
+  int get remainingPoints => (project.requiredPoints - investedPoints).clamp(
+    0,
+    project.requiredPoints,
+  );
 }

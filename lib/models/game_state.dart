@@ -3,6 +3,7 @@ import 'employee.dart';
 import 'game_effect.dart';
 import 'start_scenario.dart';
 import 'model_utils.dart';
+import 'project.dart';
 
 /// Oyunun genel durumu.
 enum GameStatus {
@@ -69,6 +70,9 @@ class GameState {
     this.scheduledReviews = const {},
     this.valuationHistory = const [],
     this.spentActionPoints = 0,
+    this.activeProject,
+    this.completedProjectIds = const [],
+    this.declinedProjectIds = const [],
   });
 
   // --- Oyun dengesi sabitleri -------------------------------------------
@@ -143,11 +147,13 @@ class GameState {
   /// * 11 — soru zincirleri: `scheduledReviews`.
   /// * 12 — değerleme eğilimi: `valuationHistory`.
   /// * 13 — haftalık eylem puanı: `spentActionPoints`.
+  /// * 14 — çok haftalı projeler: `activeProject`, `completedProjectIds`,
+  ///   `declinedProjectIds`.
   ///
   /// Bütün eklemeler geriye dönük uyumlu: alanlar eksikken [fromJson]
   /// güvenli varsayılanlara düştüğü için eski kayıtlar göç gerektirmeden
   /// okunur.
-  static const int schemaVersion = 13;
+  static const int schemaVersion = 14;
 
   // --- Durum alanları ----------------------------------------------------
 
@@ -316,6 +322,25 @@ class GameState {
   /// büyüyor ve kalanı saklasaydık eski kayıtlarda yanlış sayı çıkardı.
   /// Sıfırdan başlayan bir sayaç her kayıtta doğru.
   final int spentActionPoints;
+
+  /// Üzerinde çalışılan çok haftalı proje; yoksa `null`.
+  ///
+  /// Aynı anda yalnızca bir tane olabiliyor. Üçünü birden açabilseydin
+  /// seçim yapmazdın, sadece sıraya dizerdin — ve projenin bütün
+  /// amacı seçim yaptırmak.
+  final ActiveProject? activeProject;
+
+  /// Bitirilen projeler.
+  final List<String> completedProjectIds;
+
+  /// Teklif edilip geri çevrilen projeler.
+  ///
+  /// Bir daha teklif edilmiyorlar: "hayır" da bir karar, oyun onu
+  /// her hafta yeniden sormuyor.
+  final List<String> declinedProjectIds;
+
+  /// Bir proje açık mı?
+  bool get hasActiveProject => activeProject != null;
 
   /// Bir haftada harcanabilecek toplam eylem puanı.
   ///
@@ -495,6 +520,10 @@ class GameState {
     Map<String, int>? scheduledReviews,
     List<int>? valuationHistory,
     int? spentActionPoints,
+    ActiveProject? activeProject,
+    bool clearActiveProject = false,
+    List<String>? completedProjectIds,
+    List<String>? declinedProjectIds,
   }) => GameState(
     week: week ?? this.week,
     budget: budget ?? this.budget,
@@ -532,6 +561,11 @@ class GameState {
     scheduledReviews: scheduledReviews ?? this.scheduledReviews,
     valuationHistory: valuationHistory ?? this.valuationHistory,
     spentActionPoints: spentActionPoints ?? this.spentActionPoints,
+    activeProject: clearActiveProject
+        ? null
+        : (activeProject ?? this.activeProject),
+    completedProjectIds: completedProjectIds ?? this.completedProjectIds,
+    declinedProjectIds: declinedProjectIds ?? this.declinedProjectIds,
   );
 
   Map<String, dynamic> toJson() => {
@@ -568,6 +602,9 @@ class GameState {
     'scheduledReviews': scheduledReviews,
     'valuationHistory': valuationHistory,
     'spentActionPoints': spentActionPoints,
+    'activeProject': activeProject?.toJson(),
+    'completedProjectIds': completedProjectIds,
+    'declinedProjectIds': declinedProjectIds,
   };
 
   factory GameState.fromJson(Map<String, dynamic> json) {
@@ -674,6 +711,21 @@ class GameState {
           : const [],
       // Eksikse sıfır: eski kayıtlar haftaya dolu puanla başlıyor.
       spentActionPoints: readInt(json['spentActionPoints']),
+      activeProject: ActiveProject.fromJson(
+        json['activeProject'] is Map
+            ? Map<String, dynamic>.from(json['activeProject'] as Map)
+            : null,
+      ),
+      completedProjectIds: json['completedProjectIds'] is List
+          ? (json['completedProjectIds'] as List).whereType<String>().toList(
+              growable: false,
+            )
+          : const [],
+      declinedProjectIds: json['declinedProjectIds'] is List
+          ? (json['declinedProjectIds'] as List).whereType<String>().toList(
+              growable: false,
+            )
+          : const [],
     );
   }
 
@@ -718,7 +770,10 @@ class GameState {
       listEquals(other.seenReviewIds, seenReviewIds) &&
       _mapEquals(other.scheduledReviews, scheduledReviews) &&
       listEquals(other.valuationHistory, valuationHistory) &&
-      other.spentActionPoints == spentActionPoints;
+      other.spentActionPoints == spentActionPoints &&
+      other.activeProject == activeProject &&
+      listEquals(other.completedProjectIds, completedProjectIds) &&
+      listEquals(other.declinedProjectIds, declinedProjectIds);
 
   @override
   // Object.hash en fazla 20 argüman alıyor; durum alanları bunu
@@ -756,6 +811,9 @@ class GameState {
     listHash(scheduledReviews.keys.toList()..sort()),
     listHash(valuationHistory),
     spentActionPoints,
+    activeProject,
+    listHash(completedProjectIds),
+    listHash(declinedProjectIds),
   ]);
 
   @override

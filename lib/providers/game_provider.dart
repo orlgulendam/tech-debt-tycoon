@@ -195,6 +195,50 @@ class GameController extends Notifier<GameState> {
     return result;
   }
 
+  /// Açık projenin tanımı; yoksa `null`.
+  Project? get activeProject => GameEngine.activeProjectOf(state);
+
+  /// Açık projeye bir hafta emek yatırır.
+  ///
+  /// Proje yoksa ya da puan yetmiyorsa `null` döner.
+  ProjectProgress? workOnProject({int points = 1}) {
+    if (!state.isPlaying || state.hasPendingEvent) return null;
+    if (state.hasPendingReview) return null;
+    if (!state.hasActiveProject) return null;
+    if (state.actionPoints < points) return null;
+
+    final progress = GameEngine.workOnProject(state, points: points);
+    _lastEventResolution = null;
+    _commit(progress.state);
+
+    // Projenin ödülü oyunu bitirmiş olabilir (değerleme sıçraması).
+    if (!progress.state.isPlaying) _archive(progress.state);
+
+    return progress;
+  }
+
+  /// Teklif edilen projeyi kabul eder.
+  bool startProject(Project project) {
+    if (!state.isPlaying || state.hasActiveProject) return false;
+    _commit(GameEngine.startProject(state, project));
+    return true;
+  }
+
+  /// Teklif edilen projeyi geri çevirir; bir daha sorulmuyor.
+  void declineProject(Project project) {
+    if (!state.isPlaying) return;
+    _commit(GameEngine.declineProject(state, project));
+  }
+
+  /// Açık projeyi yarıda bırakır: emek yanar, moral düşer.
+  bool abandonProject() {
+    if (!state.isPlaying || !state.hasActiveProject) return false;
+    final next = GameEngine.abandonProject(state);
+    _commit(next);
+    if (!next.isPlaying) _archive(next);
+    return true;
+  }
+
   /// Karar bekleyen olay kartını verilen seçenekle kapatır.
   ///
   /// Bekleyen olay yoksa ya da seçenek o karta ait değilse `null` döner.

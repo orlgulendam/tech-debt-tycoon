@@ -79,8 +79,21 @@ void main() {
   /// Açık hedef sahnelerini kapatır.
   ///
   /// Bir sprint birden fazla hedef bitirebildiği için üst üste birkaç
+  /// Çıkan proje teklifini geri çevirir.
+  ///
+  /// Projeyi kendi testleri sınıyor; buradaki testler haftanın akışına
+  /// bakıyor ve teklif panelinin arkasında kalan ekranı göremiyorlar.
+  Future<void> reddetProjeTeklifi(WidgetTester tester) async {
+    if (find.byType(ProjectOfferSheet).evaluate().isEmpty) return;
+    await tester.tap(find.text(strings[StringKey.projectOfferDecline]));
+    await tester.pumpAndSettle();
+  }
+
   /// panel açılabiliyor; hepsini kapatana kadar devam eder.
   Future<void> dismissObjectiveScenes(WidgetTester tester) async {
+    // Proje teklifi de hedef sahneleriyle aynı yerde, özet panelinden
+    // hemen sonra açılıyor; projeyi kendi testleri sınıyor.
+    await reddetProjeTeklifi(tester);
     var guard = 0;
     while (find.byType(ObjectiveSheet).evaluate().isNotEmpty && guard++ < 6) {
       await tester.tap(

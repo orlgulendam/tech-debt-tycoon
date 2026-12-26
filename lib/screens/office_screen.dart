@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/game_content.dart';
+import '../data/projects.dart';
 import '../l10n/l10n.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
@@ -87,6 +88,21 @@ class OfficeScreen extends ConsumerWidget {
                     // Haftanın bütçesi ve "bu hafta bitti" hamlesi
                     // aksiyonların *üstünde*: oyuncu neye ne kadar
                     // kaldığını, kartlara bakmadan önce görsün.
+                    // Devam eden iş haftanın bütçesinden *önce*:
+                    // yarım kalmış bir proje varsa oyuncu puanını
+                    // dağıtmadan önce onu görsün.
+                    if (state.activeProject != null &&
+                        projectById(state.activeProject!.projectId) !=
+                            null) ...[
+                      ProjectCard(
+                        project: projectById(state.activeProject!.projectId)!,
+                        active: state.activeProject!,
+                        state: state,
+                        onWork: () => _onWorkOnProject(context, ref),
+                        onAbandon: () => _onAbandonProject(context, ref),
+                      ),
+                      const SizedBox(height: AppDimens.gapMd),
+                    ],
                     WeekBar(
                       state: state,
                       onEndWeek: () => _onEndWeek(context, ref),
@@ -249,6 +265,20 @@ class OfficeScreen extends ConsumerWidget {
     await showSprintResultSheet(context, result);
     if (!context.mounted) return;
 
+    // Yeni proje teklifi. Hedeflerden önce geliyor: teklif haftanın
+    // en büyük kararı, sıraya en arkadan girmemeli.
+    final offered = result.offeredProject;
+    if (offered != null) {
+      final kabul = await showProjectOfferSheet(context, offered);
+      if (!context.mounted) return;
+      final controller = ref.read(gameControllerProvider.notifier);
+      if (kabul == true) {
+        controller.startProject(offered);
+      } else {
+        controller.declineProject(offered);
+      }
+    }
+
     // Tamamlanan hedefin sahnesi: ne olduğu, anlamı ve sıradaki adım.
     await _showCompletedObjectives(context, ref);
     if (!context.mounted) return;
@@ -268,6 +298,48 @@ class OfficeScreen extends ConsumerWidget {
     if (review != null) {
       await showCodeReviewSheet(context, review);
     }
+  }
+
+  /// Açık projeye bir hafta emek yatırır.
+  ///
+  /// Proje bittiyse bitiş sahnesi oynuyor; bitmediyse hiçbir panel
+  /// açılmıyor — her hafta bir kesinti, iki haftalık bir işi beş
+  /// haftalık bir törene çevirirdi.
+  Future<void> _onWorkOnProject(BuildContext context, WidgetRef ref) async {
+    final controller = ref.read(gameControllerProvider.notifier);
+    final haptics = ref.read(hapticsProvider);
+    final hafta = ref.read(gameControllerProvider).week;
+    final basladi = ref.read(gameControllerProvider).activeProject?.startedWeek;
+
+    unawaited(haptics.selection());
+    final progress = controller.workOnProject();
+    if (progress == null || !context.mounted) return;
+
+    if (!progress.completed) return;
+
+    unawaited(haptics.success());
+    await showProjectDoneSheet(
+      context,
+      progress.project,
+      weeksSpent: basladi == null ? 1 : (hafta - basladi + 1),
+    );
+    if (!context.mounted) return;
+
+    // Projenin ödülü bir hedefi bitirmiş olabilir.
+    await _showCompletedObjectives(context, ref);
+  }
+
+  /// Açık projeyi yarıda bırakır — önce onay sorarak.
+  Future<void> _onAbandonProject(BuildContext context, WidgetRef ref) async {
+    final controller = ref.read(gameControllerProvider.notifier);
+    final project = controller.activeProject;
+    if (project == null) return;
+
+    final onay = await showProjectAbandonSheet(context, project);
+    if (onay != true || !context.mounted) return;
+
+    unawaited(ref.read(hapticsProvider).warning());
+    controller.abandonProject();
   }
 
   /// Bu sprint'te tamamlanan hedeflerin sahnelerini oynatır.

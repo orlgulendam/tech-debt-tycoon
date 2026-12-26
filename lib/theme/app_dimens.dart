@@ -44,7 +44,7 @@ abstract final class AppDimens {
   ///
   /// Ofis çizimi ve selamlama bu bandı paylaşıyor; çizim bandın altına
   /// yaslı, selamlama üstüne biniyor.
-  static const double heroHeight = 236;
+  static const double heroHeight = 304;
 
   /// Kahraman bandın altındaki kartın bandın içine ne kadar bindiği.
   static const double heroOverlap = 30;

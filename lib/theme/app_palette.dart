@@ -246,6 +246,13 @@ class AppSceneColors {
     required this.deskLeg,
     required this.cup,
     required this.cupShadow,
+    required this.plantLeaf,
+    required this.plantPot,
+    required this.board,
+    required this.boardInk,
+    required this.lightPool,
+    required this.cat,
+    required this.cloud,
   });
 
   /// Duvar, teknik borç düşükken.
@@ -290,6 +297,27 @@ class AppSceneColors {
   /// Bardakların gölgesi.
   final Color cupShadow;
 
+  /// Köşedeki bitkinin yaprakları. Moral düştükçe soluyor.
+  final Color plantLeaf;
+
+  /// Bitkinin saksısı.
+  final Color plantPot;
+
+  /// Duvardaki beyaz tahta.
+  final Color board;
+
+  /// Tahtadaki çizim.
+  final Color boardInk;
+
+  /// Tavan lambalarının zemine düşen ışığı.
+  final Color lightPool;
+
+  /// Ofis kedisi.
+  final Color cat;
+
+  /// Pencereden geçen bulut.
+  final Color cloud;
+
   /// Gündüz ofisi.
   static const AppSceneColors day = AppSceneColors(
     wallClean: Color(0xFFEDE9E1),
@@ -306,6 +334,13 @@ class AppSceneColors {
     deskLeg: Color(0xFF9A7850),
     cup: Color(0xFFF0EAE0),
     cupShadow: Color(0xFF8A7F70),
+    plantLeaf: Color(0xFF5E8C61),
+    plantPot: Color(0xFFB07A58),
+    board: Color(0xFFF7F5F1),
+    boardInk: Color(0xFF8A94A4),
+    lightPool: Color(0x14FFFFFF),
+    cat: Color(0xFF4A4039),
+    cloud: Color(0x66FFFFFF),
   );
 
   /// Gece ofisi.
@@ -329,5 +364,12 @@ class AppSceneColors {
     deskLeg: Color(0xFF57452F),
     cup: Color(0xFFD5CEC2),
     cupShadow: Color(0xFF3A3630),
+    plantLeaf: Color(0xFF3B5A41),
+    plantPot: Color(0xFF6B4A36),
+    board: Color(0xFF232B36),
+    boardInk: Color(0xFF55637A),
+    lightPool: Color(0x10A5C9FF),
+    cat: Color(0xFF1E242D),
+    cloud: Color(0x2699B5D6),
   );
 }
